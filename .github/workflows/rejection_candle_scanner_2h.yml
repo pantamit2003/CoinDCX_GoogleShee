@@ -1,0 +1,27 @@
+name: Live Rejection Candle Scanner (2H)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Run independent 2H rejection scanner
+        env:
+          PYTHONUNBUFFERED: "1"
+          DRY_RUN: "False"
+          TWO_H_BOT_TOKEN: ${{ secrets.TWO_H_BOT_TOKEN }}
+          TWO_H_CHAT_ID: ${{ secrets.TWO_H_CHAT_ID }}
+        run: python rejection_candle_scanner_2h.py

@@ -34,6 +34,15 @@ def get_candles_2h(pair="B-BTC_USDT", days=10):
         )
 
     payload = response.json()
+
+    # CoinDCX uses s=no_data for valid requests/pairs with no candles
+    # in the requested interval. Treat this as an empty result, not an
+    # API failure; the scanner will safely skip that pair.
+    if payload.get("s") == "no_data":
+        return pd.DataFrame(
+            columns=["Time", "Open", "High", "Low", "Close", "Volume"]
+        )
+
     if payload.get("s") != "ok":
         raise RuntimeError(
             f"CoinDCX returned unexpected candle response: "

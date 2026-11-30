@@ -25,7 +25,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           DRY_RUN: "False"
-          LIVE_V1_V6_STATE_FILE: "live_rejection_2h_alert_state.json"
+          LIVE_REJECTION_STATE_FILE: "live_rejection_2h_alert_state.json"
           V1_V3_BOT_TOKEN: ${{ secrets.TWO_H_BOT_TOKEN }}
           V1_V3_CHAT_ID: ${{ secrets.TWO_H_CHAT_ID }}
           V4_V6_BOT_TOKEN: ${{ secrets.TWO_H_BOT_TOKEN }}

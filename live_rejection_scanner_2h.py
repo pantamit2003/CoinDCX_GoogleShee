@@ -71,7 +71,7 @@ CANDLE_WORKERS = 10
 
 # Safety-net duplicate state.
 STATE_FILE = os.environ.get(
-    "LIVE_V1_V6_STATE_FILE",
+    "LIVE_REJECTION_STATE_FILE",
     "live_v1_v6_alert_state.json"
 )
 
@@ -476,6 +476,8 @@ def _process_pair(pair, dry_run=False):
             df,
             dry_run=dry_run,
             setup_out=setup_out,
+            required_shape="REJECTION",
+            send_shape_telegram=False,
         )
 
         # IMPORTANT:

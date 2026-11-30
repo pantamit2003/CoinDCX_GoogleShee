@@ -191,15 +191,15 @@ def _build_message(pair, candle_time, side, level, touches, row, metrics):
         time_value = str(candle_time)
 
     return (
-        f"🕯️ <b>2H {direction}</b>\\n"
-        f"<b>Pair:</b> {html.escape(str(pair))}\\n"
-        f"<b>Candle close time:</b> {html.escape(time_value)}\\n\\n"
-        f"<b>Open / High:</b> {_fmt(row['Open'])} / {_fmt(row['High'])}\\n"
-        f"<b>Low / Close:</b> {_fmt(row['Low'])} / {_fmt(row['Close'])}\\n"
-        f"<b>S/R level:</b> {_fmt(level)} | <b>Touches:</b> {touches}\\n\\n"
-        f"<b>Body:</b> {metrics['body_pct']:.1f}%\\n"
-        f"<b>Upper wick:</b> {metrics['upper_wick_pct']:.1f}%\\n"
-        f"<b>Lower wick:</b> {metrics['lower_wick_pct']:.1f}%\\n"
+        f"🕯️ <b>2H {direction}</b>\n"
+        f"<b>Pair:</b> {html.escape(str(pair))}\n"
+        f"<b>Candle close time:</b> {html.escape(time_value)}\n\n"
+        f"<b>Open / High:</b> {_fmt(row['Open'])} / {_fmt(row['High'])}\n"
+        f"<b>Low / Close:</b> {_fmt(row['Low'])} / {_fmt(row['Close'])}\n"
+        f"<b>S/R level:</b> {_fmt(level)} | <b>Touches:</b> {touches}\n\n"
+        f"<b>Body:</b> {metrics['body_pct']:.1f}%\n"
+        f"<b>Upper wick:</b> {metrics['upper_wick_pct']:.1f}%\n"
+        f"<b>Lower wick:</b> {metrics['lower_wick_pct']:.1f}%\n"
         f"<i>Independent rejection setup; confusion candle is not required. "
         f"Colour is not a filter. Setup alert only, not a trade instruction.</i>"
     )
@@ -308,7 +308,7 @@ def run_scan():
             item["level"], item["touches"], item["row"], item["metrics"],
         )
         if DRY_RUN:
-            print("\\n[DRY_RUN] " + message.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", ""))
+            print("\n[DRY_RUN] " + message.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", ""))
         elif _send_telegram(message):
             print(f"[rejection_2h] Alert sent: {item['pair']} {item['side']}")
 

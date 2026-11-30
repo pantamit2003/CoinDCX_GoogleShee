@@ -8,6 +8,7 @@ Scans the latest completed 2H candle and alerts when:
 
 import html
 import os
+from collections import Counter
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -129,14 +130,9 @@ def _level_touch(level, candle_low, candle_high, proximity_pct):
 
 def _find_sr_for_rejection(df, side, prev_close, close):
     """
-    Apply the same S/R qualification used by the 2H V1-V6 tracker:
-    - same swing-level calculation and parameters
-    - minimum touch-count filter
-    - classify current close using previous close and S/R proximity
-
-    A bullish rejection must classify as NEAR_SUPPORT; a bearish
-    rejection must classify as NEAR_RESISTANCE. Candle-range overlap
-    alone is not sufficient.
+    Apply the same S/R qualification used by the 2H V1-V6 tracker.
+    Returns (qualified_level_or_None, raw_classification) so diagnostics
+    can show why a rejection candidate did not pass the S/R filter.
     """
     resistance_raw, support_raw = get_support_resistance(
         df,
@@ -166,15 +162,17 @@ def _find_sr_for_rejection(df, side, prev_close, close):
     expected_position = (
         "NEAR_SUPPORT" if side == "BULLISH" else "NEAR_RESISTANCE"
     )
-    if sr_result["label"] != expected_position:
-        return None
+    if sr_result["label"] != expected_position or sr_result["level_price"] is None:
+        return None, sr_result
 
-    level = sr_result["level_price"]
-    touches = sr_result["touch_count"]
-    if level is None:
-        return None
-
-    return float(level), int(touches), sr_result["label"]
+    return (
+        (
+            float(sr_result["level_price"]),
+            int(sr_result["touch_count"]),
+            sr_result["label"],
+        ),
+        sr_result,
+    )
 
 
 def _fmt(value, digits=6):
@@ -193,41 +191,57 @@ def _build_message(pair, candle_time, side, level, touches, row, metrics):
         time_value = str(candle_time)
 
     return (
-        f"🕯️ <b>2H {direction}</b>\n"
-        f"<b>Pair:</b> {html.escape(str(pair))}\n"
-        f"<b>Candle close time:</b> {html.escape(time_value)}\n\n"
-        f"<b>Open / High:</b> {_fmt(row['Open'])} / {_fmt(row['High'])}\n"
-        f"<b>Low / Close:</b> {_fmt(row['Low'])} / {_fmt(row['Close'])}\n"
-        f"<b>S/R level:</b> {_fmt(level)} | <b>Touches:</b> {touches}\n\n"
-        f"<b>Body:</b> {metrics['body_pct']:.1f}%\n"
-        f"<b>Upper wick:</b> {metrics['upper_wick_pct']:.1f}%\n"
-        f"<b>Lower wick:</b> {metrics['lower_wick_pct']:.1f}%\n"
+        f"🕯️ <b>2H {direction}</b>\\n"
+        f"<b>Pair:</b> {html.escape(str(pair))}\\n"
+        f"<b>Candle close time:</b> {html.escape(time_value)}\\n\\n"
+        f"<b>Open / High:</b> {_fmt(row['Open'])} / {_fmt(row['High'])}\\n"
+        f"<b>Low / Close:</b> {_fmt(row['Low'])} / {_fmt(row['Close'])}\\n"
+        f"<b>S/R level:</b> {_fmt(level)} | <b>Touches:</b> {touches}\\n\\n"
+        f"<b>Body:</b> {metrics['body_pct']:.1f}%\\n"
+        f"<b>Upper wick:</b> {metrics['upper_wick_pct']:.1f}%\\n"
+        f"<b>Lower wick:</b> {metrics['lower_wick_pct']:.1f}%\\n"
         f"<i>Independent rejection setup; confusion candle is not required. "
         f"Colour is not a filter. Setup alert only, not a trade instruction.</i>"
     )
 
 
 def _scan_pair(pair):
+    """Scan one pair and always return a diagnostic status."""
     try:
         df = get_candles_2h(pair=pair, days=30)
-        if df is None or df.empty or len(df) < SR_LOOKBACK + 2:
-            return None
+        if df is None or df.empty:
+            return {"status": "no_data", "pair": pair}
+
+        if len(df) < SR_LOOKBACK + 2:
+            return {
+                "status": "insufficient_history",
+                "pair": pair,
+                "candle_count": len(df),
+            }
 
         # get_candles_2h returns only complete UTC-aligned 2H candles.
         row = df.iloc[-1]
-        side, metrics = classify_rejection(row["Open"], row["High"], row["Low"], row["Close"])
+        side, metrics = classify_rejection(
+            row["Open"], row["High"], row["Low"], row["Close"]
+        )
         if not side:
-            return None
+            return {"status": "no_rejection", "pair": pair}
 
         prev_close = float(df.iloc[-2]["Close"])
-        sr = _find_sr_for_rejection(
+        sr, sr_result = _find_sr_for_rejection(
             df, side, prev_close, float(row["Close"])
         )
         if not sr:
-            return None
+            return {
+                "status": "sr_rejected",
+                "pair": pair,
+                "side": side,
+                "sr_label": sr_result.get("label", "UNKNOWN"),
+            }
 
         level, touches, sr_position = sr
         return {
+            "status": "matched",
             "pair": pair,
             "row": row,
             "side": side,
@@ -237,8 +251,7 @@ def _scan_pair(pair):
             "metrics": metrics,
         }
     except Exception as exc:
-        print(f"[rejection_2h] {pair}: {exc}")
-        return None
+        return {"status": "error", "pair": pair, "error": str(exc)}
 
 
 def run_scan():
@@ -248,22 +261,54 @@ def run_scan():
         pairs = pairs[:MAX_PAIRS]
     print(f"[rejection_2h] Scanning {len(pairs)} active pairs")
 
-    found = []
+    results = []
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         futures = {pool.submit(_scan_pair, pair): pair for pair in pairs}
         for future in as_completed(futures):
-            result = future.result()
-            if result:
-                found.append(result)
+            results.append(future.result())
 
+    counts = Counter(item["status"] for item in results)
+    rejection_sides = Counter(
+        item["side"] for item in results if item["status"] in ("sr_rejected", "matched")
+    )
+    sr_labels = Counter(
+        item["sr_label"] for item in results if item["status"] == "sr_rejected"
+    )
+    found = [item for item in results if item["status"] == "matched"]
+
+    valid_candles = (
+        counts["no_rejection"]
+        + counts["sr_rejected"]
+        + counts["matched"]
+    )
+
+    print("[rejection_2h] Diagnostic summary")
+    print(f"[rejection_2h] Pairs processed: {len(results)}")
+    print(f"[rejection_2h] Valid 2H history (>= {SR_LOOKBACK + 2} candles): {valid_candles}")
+    print(f"[rejection_2h] No candle data: {counts['no_data']}")
+    print(f"[rejection_2h] Insufficient history: {counts['insufficient_history']}")
+    print(f"[rejection_2h] Candle data/errors: {counts['error']}")
+    print(f"[rejection_2h] No rejection candle: {counts['no_rejection']}")
+    print(f"[rejection_2h] Rejection candidates: {counts['sr_rejected'] + counts['matched']}")
+    print(f"[rejection_2h] Bullish candidates: {rejection_sides['BULLISH']}")
+    print(f"[rejection_2h] Bearish candidates: {rejection_sides['BEARISH']}")
+    print(f"[rejection_2h] Failed S/R filter: {counts['sr_rejected']}")
+    for label, total in sorted(sr_labels.items()):
+        print(f"[rejection_2h]   S/R classification {label}: {total}")
+    print(f"[rejection_2h] Passed S/R filter: {len(found)}")
     print(f"[rejection_2h] Found {len(found)} rejection setup(s)")
+
+    error_samples = [item for item in results if item["status"] == "error"][:5]
+    for item in error_samples:
+        print(f"[rejection_2h] Error sample {item['pair']}: {item['error']}")
+
     for item in sorted(found, key=lambda x: x["pair"]):
         message = _build_message(
             item["pair"], item["row"]["Time"], item["side"],
             item["level"], item["touches"], item["row"], item["metrics"],
         )
         if DRY_RUN:
-            print("\n[DRY_RUN] " + message.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", ""))
+            print("\\n[DRY_RUN] " + message.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", ""))
         elif _send_telegram(message):
             print(f"[rejection_2h] Alert sent: {item['pair']} {item['side']}")
 

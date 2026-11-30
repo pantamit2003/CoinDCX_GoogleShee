@@ -625,7 +625,7 @@ def _rvol_gate_passed(rvol_20, rvol_96):
 # ============================================
 # STAGE 1: CONFUSION candle detect karna + AWAITING_CONFIRMATION mein daalna
 # ============================================
-def process_candle(pair, df, dry_run=False, setup_out=None, record_to_sheets=True):
+def process_candle(pair, df, dry_run=False, setup_out=None, record_to_sheets=True, required_shape="CONFUSION", send_shape_telegram=True):
     """
     Flowchart Stage 1 implement karta hai ek pair ke liye:
         2H candle -> valid S/R ke paas? -> shape classify ->
@@ -694,8 +694,10 @@ def process_candle(pair, df, dry_run=False, setup_out=None, record_to_sheets=Tru
         print(f"  [sr_shape_tracker] {pair} shape error: {e}")
         return False
 
-    # ---- CONFUSION-ONLY FILTER ----
-    if shape_ctx["shape"] != "CONFUSION":
+    # ---- REQUIRED SHAPE FILTER ----
+    # Default remains CONFUSION for the existing V1-V6 pipeline.
+    # The independent rejection scanner opts into REJECTION only.
+    if shape_ctx["shape"] != required_shape:
         return False
 
     # ---- RVOL nikaalo ----
@@ -806,18 +808,20 @@ def process_candle(pair, df, dry_run=False, setup_out=None, record_to_sheets=Tru
             "background_regime_score": background_result["Regime_Score"],
         })
 
-    # ---- CONFUSION bot ko Telegram alert (awaiting confirmation) ----
-    awaiting_msg = _build_awaiting_message(
-        pair, candle_time, price_position, sr_level_price, sr_touch_count,
-        shape_ctx, candle_high, candle_low, rvol_20=rvol_20, rvol_96=rvol_96,
-    )
-    if dry_run:
-        print(f"  [sr_shape_tracker][DRY_RUN] Confusion Telegram (awaiting):\n{awaiting_msg}\n")
-    else:
-        try:
-            send_confusion_telegram_message(awaiting_msg)
-        except Exception as e:
-            print(f"  [sr_shape_tracker] Confusion Telegram (awaiting) error: {e}")
+    # ---- Optional tracker Telegram alert ----
+    # Live scanners can suppress this and send their own routed alert.
+    if send_shape_telegram:
+        awaiting_msg = _build_awaiting_message(
+            pair, candle_time, price_position, sr_level_price, sr_touch_count,
+            shape_ctx, candle_high, candle_low, rvol_20=rvol_20, rvol_96=rvol_96,
+        )
+        if dry_run:
+            print(f"  [sr_shape_tracker][DRY_RUN] Shape Telegram (awaiting):\n{awaiting_msg}\n")
+        else:
+            try:
+                send_confusion_telegram_message(awaiting_msg)
+            except Exception as e:
+                print(f"  [sr_shape_tracker] Shape Telegram (awaiting) error: {e}")
 
     return True
 

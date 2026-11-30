@@ -1,4 +1,5 @@
 import time
+import threading
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -6,6 +7,8 @@ import requests
 
 
 BASE_URL = "https://public.coindcx.com/market_data/candlesticks"
+_NO_DATA_DEBUG_COUNT = 0
+_NO_DATA_DEBUG_LOCK = threading.Lock()
 
 
 def get_candles_2h(pair="B-BTC_USDT", days=10):
@@ -39,6 +42,14 @@ def get_candles_2h(pair="B-BTC_USDT", days=10):
     # in the requested interval. Treat this as an empty result, not an
     # API failure; the scanner will safely skip that pair.
     if payload.get("s") == "no_data":
+        global _NO_DATA_DEBUG_COUNT
+        with _NO_DATA_DEBUG_LOCK:
+            if _NO_DATA_DEBUG_COUNT < 5:
+                _NO_DATA_DEBUG_COUNT += 1
+                print(
+                    f"[candles_2h] CoinDCX no_data diagnostic "
+                    f"pair={pair} params={params} payload={payload}"
+                )
         return pd.DataFrame(
             columns=["Time", "Open", "High", "Low", "Close", "Volume"]
         )

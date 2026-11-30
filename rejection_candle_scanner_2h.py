@@ -15,7 +15,7 @@ import requests
 
 from data.candles_2h import get_candles_2h
 from exchange.coindcx import get_active_pairs
-from support_resistance import get_support_resistance
+from support_resistance import get_support_resistance, classify_price_position
 import config
 
 
@@ -127,24 +127,54 @@ def _level_touch(level, candle_low, candle_high, proximity_pct):
     return candle_high >= lower and candle_low <= upper
 
 
-def _find_sr_for_rejection(df, side, high, low):
+def _find_sr_for_rejection(df, side, prev_close, close):
+    """
+    Apply the same S/R qualification used by the 2H V1-V6 tracker:
+    - same swing-level calculation and parameters
+    - minimum touch-count filter
+    - classify current close using previous close and S/R proximity
+
+    A bullish rejection must classify as NEAR_SUPPORT; a bearish
+    rejection must classify as NEAR_RESISTANCE. Candle-range overlap
+    alone is not sufficient.
+    """
     resistance_raw, support_raw = get_support_resistance(
         df,
         lookback=SR_LOOKBACK,
         cluster_tolerance_pct=SR_CLUSTER_TOLERANCE_PCT,
     )
-    candidates = support_raw if side == "BULLISH" else resistance_raw
-    candidates = [(float(level), int(touches)) for level, touches in candidates
-                  if int(touches) >= MIN_SR_TOUCHES]
-    candidates = [
-        (level, touches) for level, touches in candidates
-        if _level_touch(level, low, high, SR_PROXIMITY_PCT)
+
+    resistance_levels = [
+        (float(level), int(touches))
+        for level, touches in resistance_raw
+        if int(touches) >= MIN_SR_TOUCHES
     ]
-    if not candidates:
+    support_levels = [
+        (float(level), int(touches))
+        for level, touches in support_raw
+        if int(touches) >= MIN_SR_TOUCHES
+    ]
+
+    sr_result = classify_price_position(
+        float(close),
+        float(prev_close),
+        resistance_levels,
+        support_levels,
+        proximity_pct=SR_PROXIMITY_PCT,
+    )
+
+    expected_position = (
+        "NEAR_SUPPORT" if side == "BULLISH" else "NEAR_RESISTANCE"
+    )
+    if sr_result["label"] != expected_position:
         return None
-    # Choose the level closest to the rejection extreme.
-    extreme = low if side == "BULLISH" else high
-    return min(candidates, key=lambda item: abs(item[0] - extreme) / max(abs(extreme), 1e-12))
+
+    level = sr_result["level_price"]
+    touches = sr_result["touch_count"]
+    if level is None:
+        return None
+
+    return float(level), int(touches), sr_result["label"]
 
 
 def _fmt(value, digits=6):
@@ -189,17 +219,21 @@ def _scan_pair(pair):
         if not side:
             return None
 
-        sr = _find_sr_for_rejection(df, side, float(row["High"]), float(row["Low"]))
+        prev_close = float(df.iloc[-2]["Close"])
+        sr = _find_sr_for_rejection(
+            df, side, prev_close, float(row["Close"])
+        )
         if not sr:
             return None
 
-        level, touches = sr
+        level, touches, sr_position = sr
         return {
             "pair": pair,
             "row": row,
             "side": side,
             "level": level,
             "touches": touches,
+            "sr_position": sr_position,
             "metrics": metrics,
         }
     except Exception as exc:

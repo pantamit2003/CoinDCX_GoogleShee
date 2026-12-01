@@ -3,8 +3,6 @@ name: Live Rejection Scanner (2H)
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "5 0,2,4,6,8,10,12,14,16,18,20,22 * * *"
 
 jobs:
   scan:

@@ -1,13 +1,17 @@
 """
-telegram_config.py
+Telegram credentials for optional legacy notification helpers.
 
-Yahan apna Telegram BOT TOKEN aur CHAT ID daalo (dono BotFather aur
-@userinfobot se mile the).
-
-IMPORTANT: Is file ko kabhi GitHub ya kisi ke saath share mat karna —
-isme tumhara private token hai. Agar kabhi Git use karoge, is file ka
-naam .gitignore mein add kar dena.
+All credentials are read from environment variables. Never commit bot
+tokens or chat IDs to this file.
 """
 
-TELEGRAM_BOT_TOKEN = "8949776189:AAGTkBHsFQUwqQL7E-EMRxf7IneaebnzIyg"
-TELEGRAM_CHAT_ID = "1929069823"
+import os
+
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
+
+TELEGRAM_STRONG_BOT_TOKEN = os.environ.get("TELEGRAM_STRONG_BOT_TOKEN")
+TELEGRAM_STRONG_CHAT_ID = os.environ.get("TELEGRAM_STRONG_CHAT_ID")
+
+CONFUSION_BOT_TOKEN = os.environ.get("CONFUSION_BOT_TOKEN")
+CONFUSION_CHAT_ID = os.environ.get("CONFUSION_CHAT_ID")

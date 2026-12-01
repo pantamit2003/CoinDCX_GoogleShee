@@ -47,7 +47,6 @@ from data.candles_2h import get_candles_2h
 from data.order_flow import get_order_flow_snapshot
 from exchange.coindcx import get_active_pairs
 import sr_shape_outcome_tracker_2h as sr_shape_tracker
-import config
 
 
 # ============================================================
@@ -82,37 +81,19 @@ MAX_STATE_KEYS = 500
 # TELEGRAM CREDENTIALS
 # ============================================================
 
-def _get_resistance_credentials():
-    token = (
-        os.environ.get("V1_V3_BOT_TOKEN")
-        or getattr(config, "V1_V3_BOT_TOKEN", None)
-    )
-
-    chat_id = (
-        os.environ.get("V1_V3_CHAT_ID")
-        or getattr(config, "V1_V3_CHAT_ID", None)
-    )
-
-    return token, chat_id
-
-
-def _get_support_credentials():
-    token = (
-        os.environ.get("V4_V6_BOT_TOKEN")
-        or getattr(config, "V4_V6_BOT_TOKEN", None)
-    )
-
-    chat_id = (
-        os.environ.get("V4_V6_CHAT_ID")
-        or getattr(config, "V4_V6_CHAT_ID", None)
-    )
-
+def _get_rejection_credentials():
+    """
+    Rejection alerts use only their dedicated GitHub Actions secrets.
+    No fallback to V1-V6 credentials or telegram_config.py is allowed.
+    """
+    token = os.environ.get("REJECTION_BOT_TOKEN")
+    chat_id = os.environ.get("REJECTION_CHAT_ID")
     return token, chat_id
 
 
 def _send_telegram(token, chat_id, text):
     if not token or not chat_id:
-        print("  [live_v1_v6] Telegram credentials missing.")
+        print("  [live_rejection] REJECTION_BOT_TOKEN / REJECTION_CHAT_ID missing.")
         return False
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
@@ -133,7 +114,7 @@ def _send_telegram(token, chat_id, text):
 
         if response.status_code != 200:
             print(
-                f"  [live_v1_v6] Telegram failed: "
+                f"  [live_rejection] Telegram failed: "
                 f"{response.status_code} {response.text}"
             )
             return False
@@ -142,7 +123,7 @@ def _send_telegram(token, chat_id, text):
 
     except Exception as exc:
         print(
-            f"  [live_v1_v6] Telegram exception: {exc}"
+            f"  [live_rejection] Telegram exception: {exc}"
         )
         return False
 
@@ -181,7 +162,7 @@ def _save_state(state):
 
     except Exception as exc:
         print(
-            f"  [live_v1_v6] State save error: {exc}"
+            f"  [live_rejection] State save error: {exc}"
         )
 
 
@@ -434,7 +415,7 @@ def _send_order_flow_after_alert(setup, token, chat_id):
 
     except Exception as exc:
         print(
-            f"  [live_v1_v6] "
+            f"  [live_rejection] "
             f"Order-flow snapshot failed for "
             f"{setup.get('pair')}: {exc}"
         )
@@ -502,7 +483,7 @@ def _process_pair(pair, dry_run=False):
 
     except Exception as exc:
         print(
-            f"  [live_v1_v6] "
+            f"  [live_rejection] "
             f"{pair} error: {exc}"
         )
         return []
@@ -526,7 +507,7 @@ def run_one_cycle():
 
     except Exception as exc:
         print(
-            f"[live_v1_v6] "
+            f"[live_rejection] "
             f"get_active_pairs() failed: {exc}"
         )
         return
@@ -572,7 +553,7 @@ def run_one_cycle():
 
                 if error:
                     print(
-                        f"  [live_v1_v6] "
+                        f"  [live_rejection] "
                         f"{result_pair}: {error}"
                     )
                     continue
@@ -583,7 +564,7 @@ def run_one_cycle():
 
             except Exception as exc:
                 print(
-                    f"  [live_v1_v6] "
+                    f"  [live_rejection] "
                     f"{pair} fetch error: {exc}"
                 )
 
@@ -638,7 +619,7 @@ def run_one_cycle():
 
         except Exception as exc:
             print(
-                f"  [live_v1_v6] "
+                f"  [live_rejection] "
                 f"{pair} processing error: {exc}"
             )
 
@@ -682,14 +663,9 @@ def run_one_cycle():
             for s in strategies
         )
 
-        if resistance:
-            token, chat_id = (
-                _get_resistance_credentials()
-            )
-        else:
-            token, chat_id = (
-                _get_support_credentials()
-            )
+        # Both support-side and resistance-side rejection alerts go
+        # exclusively to the dedicated Rejection Telegram bot/chat.
+        token, chat_id = _get_rejection_credentials()
 
         message = _build_setup_message(
             setup,
@@ -750,7 +726,7 @@ def main():
 
     except Exception as exc:
         print(
-            f"[live_v1_v6] "
+            f"[live_rejection] "
             f"UNEXPECTED ERROR: {exc}"
         )
         traceback.print_exc()

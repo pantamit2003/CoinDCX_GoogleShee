@@ -1,7 +1,7 @@
 """
 live_v1_v6_scanner_2h.py
 
-FAST LIVE V1-V6 TELEGRAM SCANNER
+FAST LIVE 2H REJECTION TELEGRAM SCANNER
 
 Source of truth:
     sr_shape_outcome_tracker_2h.py
@@ -350,7 +350,7 @@ def _build_setup_message(setup, strategies):
 def _build_order_flow_message(setup, order_flow):
     """
     IMPORTANT:
-    This is NOT used for V1-V6 qualification.
+    This is NOT used for rejection qualification.
     """
 
     if not order_flow:
@@ -375,7 +375,7 @@ def _build_order_flow_message(setup, order_flow):
 
         f"<i>CoinDCX ke recent trades ka snapshot hai. "
         f"Yeh 2H candle Delta nahi hai aur "
-        f"V1-V6 detection/selection mein use nahi hua.</i>\n\n"
+        f"Rejection detection/selection mein use nahi hua.</i>\n\n"
 
         f"<b>Buy Volume:</b> {_fmt(buy)}\n"
         f"<b>Sell Volume:</b> {_fmt(sell)}\n"
@@ -464,7 +464,7 @@ def _process_pair(pair, dry_run=False):
         # IMPORTANT:
         # process_candle() may return False because the original
         # tracker is waiting for the next candle confirmation.
-        # For this LIVE V1-V6 scanner, setup_out itself is enough.
+        # For this LIVE rejection scanner, setup_out itself is enough.
         if not setup_out:
             return []
 
@@ -496,7 +496,7 @@ def _process_pair(pair, dry_run=False):
 def run_one_cycle():
     print("\n" + "=" * 70)
     print(
-        "LIVE V1-V6 CYCLE: "
+        "LIVE REJECTION CYCLE: "
         f"{datetime.now(timezone.utc).isoformat()} UTC | "
         f"DRY_RUN={DRY_RUN}"
     )
@@ -699,7 +699,7 @@ def run_one_cycle():
         _save_state(state)
 
         print(
-            f"  ✅ V1-V6 alert sent: "
+            f"  ✅ Rejection alert sent: "
             f"{pair} -> {strategies}"
         )
 

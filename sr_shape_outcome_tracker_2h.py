@@ -173,7 +173,7 @@ import gspread
 from google.oauth2.service_account import Credentials
 from data.candles_2h import get_candles_2h
 from support_resistance import get_support_resistance, classify_price_position
-from candle_shape import classify_candle_shape
+from candle_shape import classify_candle_shape, classify_rejection_candle
 from data.order_flow import get_order_flow_snapshot
 try:
     from notifications.telegram_bot import send_confusion_telegram_message
@@ -689,7 +689,11 @@ def process_candle(pair, df, dry_run=False, setup_out=None, record_to_sheets=Tru
 
     # ---- Candle shape classify karo ----
     try:
-        shape_ctx = classify_candle_shape(candle_open, candle_high, candle_low, close)
+        if required_shape == "REJECTION":
+            shape_ctx = classify_rejection_candle(candle_open, candle_high, candle_low, close)
+        else:
+            # Existing CONFUSION/V1-V6 classification remains unchanged.
+            shape_ctx = classify_candle_shape(candle_open, candle_high, candle_low, close)
     except Exception as e:
         print(f"  [sr_shape_tracker] {pair} shape error: {e}")
         return False
@@ -800,6 +804,10 @@ def process_candle(pair, df, dry_run=False, setup_out=None, record_to_sheets=Tru
             "candle_shape": shape_ctx["shape"],
             "shape_strength": shape_ctx["strength"],
             "body_pct": shape_ctx["body_pct"],
+            "rejection_side": shape_ctx.get("rejection_side"),
+            "upper_wick_pct": shape_ctx.get("upper_wick_pct"),
+            "lower_wick_pct": shape_ctx.get("lower_wick_pct"),
+            "close_position_pct": shape_ctx.get("close_position_pct"),
             "confusion_high": candle_high,
             "confusion_low": candle_low,
             "market_regime": regime_result["Market_Regime"],

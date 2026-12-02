@@ -292,8 +292,16 @@ def _build_setup_message(setup, strategies):
 
     strategy_text = " + ".join(strategies)
 
+    rejection_side = setup.get("rejection_side")
+    rejection_direction = (
+        "BEARISH" if rejection_side == "UPPER"
+        else "BULLISH" if rejection_side == "LOWER"
+        else "UNKNOWN"
+    )
+    strength = setup.get("shape_strength") or "UNCLASSIFIED"
+
     return (
-        f"🔔 <b>LIVE 2H REJECTION SETUP — {side}</b>\n"
+        f"🔔 <b>{strength} 2H {rejection_direction} REJECTION — {side}</b>\n"
         f"<b>Matched:</b> {strategy_text}\n\n"
 
         f"<b>Pair:</b> {_fmt(setup.get('pair'))}\n"
@@ -326,8 +334,13 @@ def _build_setup_message(setup, strategies):
 
         f"<b>Candle Shape:</b> "
         f"{_fmt(setup.get('candle_shape'))} "
-        f"({_fmt(setup.get('shape_strength'))}, "
-        f"body={_fmt(setup.get('body_pct'), '%')})\n"
+        f"({_fmt(strength)}, body={_fmt(setup.get('body_pct'), '%')})\n"
+        f"<b>Rejection Side:</b> {_fmt(rejection_side)}\n"
+        f"<b>Upper / Lower Wick:</b> "
+        f"{_fmt(setup.get('upper_wick_pct'), '%')} / "
+        f"{_fmt(setup.get('lower_wick_pct'), '%')}\n"
+        f"<b>Close Position:</b> "
+        f"{_fmt(setup.get('close_position_pct'), '%')} of range\n"
 
         f"<b>Regime (Recent):</b> "
         f"{_fmt(setup.get('market_regime'))} "
@@ -631,7 +644,7 @@ def run_one_cycle():
 
     print(
         f"Detected {len(detected)} "
-        f"V1-V6 setup(s): "
+        f"rejection setup(s): "
         f"{[(x['pair'], x['matched_strategies']) for x in detected]}"
     )
 
@@ -699,7 +712,7 @@ def run_one_cycle():
         _save_state(state)
 
         print(
-            f"  ✅ Rejection alert sent: "
+            f"  ✅ {setup.get('shape_strength')} rejection alert sent: "
             f"{pair} -> {strategies}"
         )
 

@@ -139,3 +139,60 @@ def classify_candle_shape(open_price, high, low, close):
         "strength": "LENIENT",
         "rejection_side": rejection_side,
     }
+
+
+
+def classify_rejection_candle(open_price, high, low, close):
+    """
+    Strict rejection-only classifier for the independent rejection scanner.
+    STRONG: dominant wick >=65% of range.
+    STANDARD: dominant wick >=50% and <65%.
+    Both require >=1.5x the opposite wick and a close near the rejection end.
+    Returns OTHER when the candle does not meet the rejection definition.
+    """
+    candle_range = high - low
+    direction = "GREEN" if close >= open_price else "RED"
+
+    if candle_range <= 0:
+        return {
+            "shape": "OTHER", "direction": direction, "body_pct": 0.0,
+            "strength": None, "rejection_side": None,
+            "upper_wick_pct": 0.0, "lower_wick_pct": 0.0,
+            "close_position_pct": 0.0,
+        }
+
+    body = abs(close - open_price)
+    upper_wick = high - max(open_price, close)
+    lower_wick = min(open_price, close) - low
+    body_pct = round(body / candle_range * 100, 1)
+    upper_pct = round(upper_wick / candle_range * 100, 1)
+    lower_pct = round(lower_wick / candle_range * 100, 1)
+    close_position_pct = round((close - low) / candle_range * 100, 1)
+
+    side = None
+    dominant_pct = 0.0
+    opposite_pct = 0.0
+
+    if upper_pct >= 50 and upper_pct >= lower_pct * 1.5 and close_position_pct <= 35:
+        side, dominant_pct, opposite_pct = "UPPER", upper_pct, lower_pct
+    elif lower_pct >= 50 and lower_pct >= upper_pct * 1.5 and close_position_pct >= 65:
+        side, dominant_pct, opposite_pct = "LOWER", lower_pct, upper_pct
+
+    if side is None:
+        return {
+            "shape": "OTHER", "direction": direction, "body_pct": body_pct,
+            "strength": None, "rejection_side": None,
+            "upper_wick_pct": upper_pct, "lower_wick_pct": lower_pct,
+            "close_position_pct": close_position_pct,
+        }
+
+    return {
+        "shape": "REJECTION",
+        "direction": direction,
+        "body_pct": body_pct,
+        "strength": "STRONG" if dominant_pct >= 65 else "STANDARD",
+        "rejection_side": side,
+        "upper_wick_pct": upper_pct,
+        "lower_wick_pct": lower_pct,
+        "close_position_pct": close_position_pct,
+    }

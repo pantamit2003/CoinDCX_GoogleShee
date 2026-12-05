@@ -173,7 +173,12 @@ def classify_rejection_candle(open_price, high, low, close):
     dominant_pct = 0.0
     opposite_pct = 0.0
 
-    if upper_pct >= 50 and upper_pct >= lower_pct * 1.5 and close_position_pct <= 35:
+    if (
+        upper_pct >= 50
+        and upper_pct >= lower_pct * 1.5
+        and lower_pct <= 5.0
+        and close_position_pct <= 35
+    ):
         side, dominant_pct, opposite_pct = "UPPER", upper_pct, lower_pct
     elif lower_pct >= 50 and lower_pct >= upper_pct * 1.5 and close_position_pct >= 65:
         side, dominant_pct, opposite_pct = "LOWER", lower_pct, upper_pct

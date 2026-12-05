@@ -86,7 +86,11 @@ def classify_candle_shape(open_price, high, low, close):
     # ---- REJECTION (STRONG/LENIENT): ek taraf ki wick lambi hai
     #      (dusri se kaafi zyada). Yeh check CONFUSION check se pehle
     #      hai taaki clear rejection candles galti se CONFUSION na bane. ----
-    if upper_wick_pct >= 45 and upper_wick_pct > lower_wick_pct * 1.5:
+    if (
+        upper_wick_pct >= 45
+        and upper_wick_pct > lower_wick_pct * 1.5
+        and lower_wick_pct <= 5.0
+    ):
         return {
             "shape": "REJECTION",
             "direction": direction,
@@ -119,6 +123,18 @@ def classify_candle_shape(open_price, high, low, close):
     if is_body_small and is_upper_meaningful and is_lower_meaningful and is_balanced:
         return {
             "shape": "CONFUSION",
+            "direction": direction,
+            "body_pct": body_pct,
+            "strength": "LENIENT",
+            "rejection_side": None,
+        }
+
+    # An upper-side (bearish) rejection is invalid when its lower
+    # wick exceeds 5% of the candle range. Do not let the fallback
+    # reclassify it as a LENIENT bearish rejection.
+    if upper_wick_pct > lower_wick_pct and lower_wick_pct > 5.0:
+        return {
+            "shape": "NO_SIGNAL",
             "direction": direction,
             "body_pct": body_pct,
             "strength": "LENIENT",

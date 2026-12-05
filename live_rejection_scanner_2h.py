@@ -62,7 +62,7 @@ DRY_RUN = (
 
 RESOLUTION = "120"
 
-MAX_PAIRS_LIVE = 400
+MAX_PAIRS_LIVE = 450
 
 # Moderate concurrency.
 # Increase only if CoinDCX API remains stable.

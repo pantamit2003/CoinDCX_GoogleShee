@@ -221,7 +221,7 @@ MATCH_TOLERANCE_MINUTES = 7       # future-candle match karte waqt tolerance (fa
 TARGET_RR = [1, 1.5, 2, 3]
 
 # ---- NAYA: first-event outcome ka observation window ----
-# Existing 120-min horizon reuse kiya (max(HORIZONS_MINUTES)) — koi
+# Existing 1-day horizon reuse kiya (max(HORIZONS_MINUTES)) — koi
 # naya horizon nahi banaya, jaisa user ne bola tha.
 FIRST_EVENT_HORIZON_MINUTES = max(HORIZONS_MINUTES)  # 120
 
@@ -289,8 +289,8 @@ RESULTS_HEADER = (
     # ---- first-event outcome tracking columns (v4.2) ----
     + ["Outcome_1R", "Outcome_Time", "Target_1R_Price", "R_Distance",
        "Outcome_R_Multiple", "Outcome_Status"]
-    # ---- MFE/MAE over the 120-min window (v4.2) ----
-    + ["MFE_120", "MAE_120"]
+    # ---- MFE/MAE over the 1440-min window (v4.2) ----
+    + ["MFE_1440", "MAE_1440"]
     # ---- market regime (v4.5) ----
     + ["Market_Regime", "Regime_Score", "Regime_Lookback", "Trend_Direction"]
     # ---- NAYA (v4.6): background market regime ----
@@ -1892,7 +1892,7 @@ def _build_resolved_message(pair, candle_time, price_position, break_direction,
 # ============================================
 def _analyze_trade_outcome(df, anchor_time, break_direction, entry_price, stop_loss):
     """
-    Confirmation-candle (anchor) ke baad, 120-min window ke andar
+    Confirmation-candle (anchor) ke baad, 1440-min window ke andar
     (saari actual candles use karke) SL aur target (TARGET_RR
     multiples) HIGH/LOW se detect karta hai, plus max favorable/adverse
     move.
@@ -2053,8 +2053,8 @@ def _compute_first_event_outcome(df, anchor_time, break_direction, entry_price, 
     if r_distance <= 0 or window_df.empty:
         return blank_result
 
-    best_favorable_extreme = entry_price   # running MFE_120 tracker
-    worst_adverse_extreme = entry_price    # running MAE_120 tracker
+    best_favorable_extreme = entry_price   # running MFE_1440 tracker
+    worst_adverse_extreme = entry_price    # running MAE_1440 tracker
 
     for _, cand in window_df.iterrows():
         high = float(cand["High"])
@@ -2310,8 +2310,8 @@ def resolve_pending(dry_run=False):
         if dry_run:
             print(f"  [sr_shape_tracker][DRY_RUN] RESOLVED: {result_row}")
             print(f"  [sr_shape_tracker][DRY_RUN]   First-event: {first_event['outcome_1r']} "
-                  f"@ {first_event['outcome_time']} | MFE_120={first_event['mfe_pct']}% "
-                  f"MAE_120={first_event['mae_pct']}% | Regime={row.get('Market_Regime', '')} "
+                  f"@ {first_event['outcome_time']} | MFE_1440={first_event['mfe_pct']}% "
+                  f"MAE_1440={first_event['mae_pct']}% | Regime={row.get('Market_Regime', '')} "
                   f"| Background={row.get('Background_Regime', '')}")
         else:
             try:
@@ -2413,15 +2413,15 @@ def _print_stats_block(rows, label):
     timeout_pct = round(timeouts / total * 100, 2) if total else None
     ambiguous_pct = round(ambiguous / total * 100, 2) if total else None
 
-    avg_mfe = _avg_field(rows, "MFE_120")
-    avg_mae = _avg_field(rows, "MAE_120")
+    avg_mfe = _avg_field(rows, "MFE_1440")
+    avg_mae = _avg_field(rows, "MAE_1440")
     avg_r_resolved = _avg_field(rows, "Outcome_R_Multiple")
 
     print(f"\n--- {label} ---")
     print(f"Total setups: {total} | Resolved (WIN+LOSS): {resolved_n}")
     print(f"WIN_1R: {wins} | LOSS_SL: {losses} | Win Rate: {win_rate}%")
     print(f"TIMEOUT: {timeouts} ({timeout_pct}%) | AMBIGUOUS: {ambiguous} ({ambiguous_pct}%)")
-    print(f"Avg MFE_120: {avg_mfe}% | Avg MAE_120: {avg_mae}%")
+    print(f"Avg MFE_1440: {avg_mfe}% | Avg MAE_1440: {avg_mae}%")
     print(f"Avg R (resolved trades only, WIN=1/LOSS=0): {avg_r_resolved}")
 
     return {
@@ -2630,7 +2630,7 @@ STRATEGY_REPORT_WORKSHEET_NAME = "Confusion_Strategy_Report"
 STRATEGY_REPORT_STATS_FIELDS = [
     "Strategy", "Total_Setups", "Resolved_Setups", "WIN_1R", "LOSS_SL",
     "Win_Rate_Pct", "TIMEOUT", "TIMEOUT_Pct", "AMBIGUOUS", "AMBIGUOUS_Pct",
-    "Avg_R", "Avg_MFE_120", "Avg_MAE_120",
+    "Avg_R", "Avg_MFE_1440", "Avg_MAE_1440",
 ]
 
 STRATEGY_REPORT_ROW_HEADER = ["Strategy"] + RESULTS_HEADER

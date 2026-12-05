@@ -4,7 +4,7 @@ live_rejection_scanner_1d.py
 FAST LIVE 1D REJECTION TELEGRAM SCANNER
 
 Source of truth:
-    sr_shape_outcome_tracker_2h.py
+    sr_shape_outcome_tracker_1d.py
 
 IMPORTANT:
     Existing V1-V6 strategy logic is NOT changed.
@@ -15,7 +15,7 @@ Routing:
 
 Detection:
     Existing process_candle() performs:
-        completed 2H closed candle
+        completed 1D closed candle
         -> S/R
         -> CONFUSION
         -> RVOL gate

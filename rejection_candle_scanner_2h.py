@@ -101,7 +101,7 @@ def classify_rejection(open_, high, low, close):
     bearish = (
         body_ok
         and upper_pct >= MIN_WICK_PCT
-        and lower_pct <= MAX_OPPOSITE_WICK_PCT
+        and lower_pct <= 5.0
         and close_from_high_pct >= (100.0 - CLOSE_EDGE_PCT)
     )
 

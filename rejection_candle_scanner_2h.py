@@ -21,7 +21,7 @@ import config
 
 
 DRY_RUN = os.environ.get("DRY_RUN", "True").strip().lower() in ("1", "true", "yes")
-MAX_PAIRS = 400
+MAX_PAIRS = 500
 WORKERS = 10
 
 # Reuse the 2H tracker's established S/R parameters.

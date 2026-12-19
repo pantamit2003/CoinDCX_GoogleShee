@@ -177,6 +177,23 @@ def _structure(df: pd.DataFrame) -> str:
     return "MIXED / RANGE"
 
 
+def _ema_crossover_status(close: pd.Series) -> str:
+    """Return crossover on the latest completed candle, not just alignment."""
+    if len(close) < 51:
+        return "INSUFFICIENT_DATA"
+    ema20 = close.ewm(span=20, adjust=False, min_periods=20).mean()
+    ema50 = close.ewm(span=50, adjust=False, min_periods=50).mean()
+    previous_20, current_20 = ema20.iloc[-2], ema20.iloc[-1]
+    previous_50, current_50 = ema50.iloc[-2], ema50.iloc[-1]
+    if pd.isna(previous_20) or pd.isna(previous_50) or pd.isna(current_20) or pd.isna(current_50):
+        return "INSUFFICIENT_DATA"
+    if previous_20 <= previous_50 and current_20 > current_50:
+        return "GOLDEN CROSS"
+    if previous_20 >= previous_50 and current_20 < current_50:
+        return "DEATH CROSS"
+    return "NO RECENT CROSSOVER"
+
+
 def _analyse_timeframe(df: pd.DataFrame, label: str) -> dict[str, Any]:
     if df is None or len(df) < 25:
         return {"trend": "INSUFFICIENT_DATA", "structure": "INSUFFICIENT_DATA"}
@@ -240,6 +257,7 @@ def _analyse_timeframe(df: pd.DataFrame, label: str) -> dict[str, Any]:
         "latest_swing_low": latest_swing_low,
         "ema20": round(float(ema20), 8) if pd.notna(ema20) else None,
         "ema50": round(float(ema50), 8) if ema50 is not None and pd.notna(ema50) else None,
+        "ema_crossover": _ema_crossover_status(close),
     }
 
 
@@ -400,6 +418,17 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
             f"   └ Structure: {html.escape(structure)}"
             f" | RSI: {rsi}"
         )
+
+    lines.extend([
+        "",
+        "━━━━━━━━━━━━━━━━━━",
+        "📊 <b>BTC EMA CROSSOVER STATUS</b>",
+    ])
+    for label in ("2H", "1H", "15M"):
+        data = tf.get(label, {})
+        status = str(data.get("ema_crossover", "INSUFFICIENT_DATA"))
+        cross_icon = "🟢" if status == "GOLDEN CROSS" else ("🔴" if status == "DEATH CROSS" else "⚪")
+        lines.append(f"{cross_icon} <b>{label}:</b> {html.escape(status)}")
 
     lines.extend([
         "",

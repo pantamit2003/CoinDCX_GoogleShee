@@ -254,7 +254,9 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
             f"<b>{tf}:</b> {html.escape(str(item.get('trend', 'N/A')))} | "
             f"Structure: {html.escape(str(item.get('structure', 'N/A')))} | "
             f"EMA: {html.escape(str(item.get('ema_bias', 'N/A')))} | "
-            f"RSI: {html.escape(str(item.get('rsi14', 'N/A')))}"
+            f"RSI: {html.escape(str(item.get('rsi14', 'N/A')))} | "
+            f"RVOL20: {html.escape(str(item.get('rvol20', 'N/A')))} | "
+            f"ATR14%: {html.escape(str(item.get('atr14_pct', 'N/A')))}"
         )
     lines.append(
         "<i>Informational only — BTC context does NOT filter or change V1-V6 signals.</i>"

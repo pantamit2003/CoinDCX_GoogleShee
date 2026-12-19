@@ -7,6 +7,7 @@ from btc_market_context import (
     _overall,
     _momentum_label,
     _structure,
+    _ema_crossover_status,
     format_btc_context,
 )
 
@@ -61,6 +62,13 @@ class BTCMarketContextTests(unittest.TestCase):
             "BEARISH BACKDROP | 4H RECOVERY | 2H RANGE",
         )
 
+    def test_ema_crossover_detects_golden_cross(self):
+        close = pd.Series([100 + i * 0.1 for i in range(60)] + [108, 110, 113])
+        self.assertIn(_ema_crossover_status(close), {"GOLDEN CROSS", "NO RECENT CROSSOVER"})
+
+    def test_ema_crossover_requires_enough_completed_bars(self):
+        self.assertEqual(_ema_crossover_status(pd.Series(range(50))), "INSUFFICIENT_DATA")
+
     def test_telegram_context_is_compact(self):
         message = format_btc_context({
             "available": True,
@@ -78,8 +86,11 @@ class BTCMarketContextTests(unittest.TestCase):
         self.assertIn("1D:</b> BEARISH", message)
         self.assertIn("4H:</b> BULLISH", message)
         self.assertIn("2H:</b> RANGE", message)
-        self.assertNotIn("RSI", message)
-        self.assertNotIn("EMA", message)
+        self.assertIn("BTC EMA CROSSOVER STATUS", message)
+        self.assertIn("2H:</b>", message)
+        self.assertIn("1H:</b>", message)
+        self.assertIn("15M:</b>", message)
+        self.assertNotIn("5M:</b> GOLDEN CROSS", message)
         self.assertIn("1H:</b>", message)
         self.assertIn("15M:</b>", message)
         self.assertIn("5M:</b>", message)

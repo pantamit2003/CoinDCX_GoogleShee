@@ -335,9 +335,12 @@ def _build_setup_message(setup, strategies, btc_context=None):
         f"<b>Background:</b> {_fmt(setup.get('background_regime'))}"
         f"  •  Score: {_fmt(setup.get('background_regime_score'))}\n\n"
 
-        f"⚠️ <i>Direction is pending until a level breaks. "
-        f"Next-candle confirmation is not required by this setup logic. "
-        f"Setup alert only — not a trade instruction.</i>"
+        f"━━━━━━━━━━━━━━━━━━\n"
+        f"⏳ <b>Status:</b> PENDING — WAITING FOR LEVEL BREAK\n\n"
+        f"🟢 <b>LONG:</b> Above {_fmt(setup.get('confusion_high'))}\n"
+        f"🔴 <b>SHORT:</b> Below {_fmt(setup.get('confusion_low'))}\n\n"
+        f"ℹ️ <b>Next-candle confirmation:</b> NOT REQUIRED\n"
+        f"📌 <i>Setup alert only — NOT A TRADE INSTRUCTION.</i>"
     )
 
     return message + format_btc_context(btc_context)

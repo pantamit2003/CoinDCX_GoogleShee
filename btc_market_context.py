@@ -346,27 +346,68 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
     if not context or not context.get("available"):
         reason = context.get("reason", "BTC context unavailable") if context else "BTC context unavailable"
         return (
-            "\n\n━━━━━━━━━━━━━━━━━━\n"
-            "₿ <b>BTC MARKET CONTEXT</b>\n"
-            "⚪ <b>Status:</b> DATA UNAVAILABLE\n"
-            f"<i>{html.escape(str(reason))}</i>\n"
-            "<i>Informational only — V1-V6 setup logic is unchanged.</i>\n"
+            "\\n\\n━━━━━━━━━━━━━━━━━━\\n"
+            "₿ <b>BTC MARKET CONTEXT</b>\\n"
+            "⚪ <b>Status:</b> DATA UNAVAILABLE\\n"
+            f"<i>{html.escape(str(reason))}</i>\\n"
+            "<i>Informational only — V1-V6 setup logic is unchanged.</i>\\n"
             "━━━━━━━━━━━━━━━━━━"
         )
+
     tf = context.get("timeframes", {})
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "SIDEWAYS / MIXED": "🟡"}
+    icons = {
+        "BULLISH": "🟢",
+        "BEARISH": "🔴",
+        "SIDEWAYS / MIXED": "🟡",
+        "INSUFFICIENT_DATA": "⚪",
+        "INSUFFICIENT_SWINGS": "⚪",
+    }
+
+    def _trend_label(value: Any) -> str:
+        value = str(value or "N/A")
+        return "RANGE" if value == "SIDEWAYS / MIXED" else value
+
+    def _structure_label(value: Any) -> str:
+        value = str(value or "N/A")
+        return value.replace("BULLISH (", "").replace("BEARISH (", "").replace(")", "")
+
+    def _number(value: Any, digits: int = 1) -> str:
+        if value is None:
+            return "N/A"
+        try:
+            return f"{float(value):.{digits}f}"
+        except (TypeError, ValueError):
+            return "N/A"
+
     lines = [
-        "\n\n━━━━━━━━━━━━━━━━━━",
+        "\\n\\n━━━━━━━━━━━━━━━━━━",
         "₿ <b>BTC MARKET CONTEXT</b>",
     ]
+
     for label in ("1D", "4H", "2H", "1H", "15M", "5M"):
-        trend = str(tf.get(label, {}).get("trend", "N/A"))
-        display = "RANGE" if trend == "SIDEWAYS / MIXED" else trend
-        lines.append(f"{icons.get(trend, '⚪')} <b>{label}:</b> {html.escape(display)}")
+        data = tf.get(label, {})
+        trend = str(data.get("trend", "N/A"))
+        ema = str(data.get("ema_bias", "N/A"))
+        structure = _structure_label(data.get("structure"))
+        rsi = _number(data.get("rsi14"))
+        icon = icons.get(trend, "⚪")
+
+        lines.append(
+            f"{icon} <b>{label}:</b> {html.escape(_trend_label(trend))}"
+            f" | EMA {html.escape(ema)}"
+        )
+        lines.append(
+            f"   └ Structure: {html.escape(structure)}"
+            f" | RSI: {rsi}"
+        )
+
     lines.extend([
         "",
-        f"<b>BTC SHORT-TERM MOMENTUM:</b> {html.escape(str(context.get('short_term_momentum', 'N/A')))}",
-        "<i>Info only — BTC does not filter or change V1-V6 signals.</i>",
+        f"📊 <b>BTC OVERALL:</b> {html.escape(str(context.get('overall', 'N/A')))}",
+        "",
+        f"⚡ <b>SHORT-TERM MOMENTUM:</b> {html.escape(str(context.get('short_term_momentum', 'N/A')))}",
+        "",
+        "⚠️ <i>BTC context is informational only. It does not filter or change V1-V6 signals.</i>",
         "━━━━━━━━━━━━━━━━━━",
     ])
-    return "\n".join(lines)
+    return "\\n".join(lines)

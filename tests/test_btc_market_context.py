@@ -33,8 +33,8 @@ class BTCMarketContextTests(unittest.TestCase):
 
     def test_structure_identifies_higher_highs_and_lows(self):
         # Distinct confirmed pivots: highs rise and lows rise.
-        highs = [5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12, 11]
-        lows = [2, 3, 2.5, 4, 3.5, 5, 4.5, 6, 5.5, 7, 6.5, 8, 7.5]
+        highs = [5, 6, 7, 10, 8, 7, 9, 10, 11, 12, 10, 9, 11, 10, 9]
+        lows = [8, 7, 6, 5, 6, 2, 6, 7, 8, 9, 7, 4, 8, 7, 6]
         frame = pd.DataFrame({"High": highs, "Low": lows})
         self.assertEqual(_structure(frame), "BULLISH (HH + HL)")
 

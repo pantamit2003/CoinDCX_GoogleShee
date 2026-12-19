@@ -63,8 +63,8 @@ class BTCMarketContextTests(unittest.TestCase):
         )
 
     def test_ema_crossover_detects_golden_cross(self):
-        close = pd.Series([100 + i * 0.1 for i in range(60)] + [108, 110, 113])
-        self.assertIn(_ema_crossover_status(close), {"GOLDEN CROSS", "NO RECENT CROSSOVER"})
+        close = pd.Series([100.0] * 60 + [130.0, 130.0])
+        self.assertEqual(_ema_crossover_status(close), "GOLDEN CROSS")
 
     def test_ema_crossover_requires_enough_completed_bars(self):
         self.assertEqual(_ema_crossover_status(pd.Series(range(50))), "INSUFFICIENT_DATA")
@@ -94,7 +94,7 @@ class BTCMarketContextTests(unittest.TestCase):
         self.assertIn("1H:</b>", message)
         self.assertIn("15M:</b>", message)
         self.assertIn("5M:</b>", message)
-        self.assertIn("BTC SHORT-TERM MOMENTUM:</b> SUPPORTIVE", message)
+        self.assertIn("SHORT-TERM MOMENTUM:</b> SUPPORTIVE", message)
         self.assertNotIn("ATR", message)
 
     def test_momentum_requires_hourly_and_fast_timeframe_alignment(self):

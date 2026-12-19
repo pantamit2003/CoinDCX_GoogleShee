@@ -5,6 +5,7 @@ import pandas as pd
 from btc_market_context import (
     _aggregate_complete,
     _overall,
+    _momentum_label,
     _structure,
     format_btc_context,
 )
@@ -68,14 +69,32 @@ class BTCMarketContextTests(unittest.TestCase):
                 "1D": {"trend": "BEARISH", "rsi14": 33.2, "ema_bias": "BEARISH"},
                 "4H": {"trend": "BULLISH", "rsi14": 60.3, "ema_bias": "MIXED"},
                 "2H": {"trend": "SIDEWAYS / MIXED", "rsi14": 64.6, "ema_bias": "BULLISH"},
+                "1H": {"trend": "BULLISH"},
+                "15M": {"trend": "BULLISH"},
+                "5M": {"trend": "BULLISH"},
             },
+            "short_term_momentum": "SUPPORTIVE",
         })
         self.assertIn("1D:</b> BEARISH", message)
         self.assertIn("4H:</b> BULLISH", message)
-        self.assertIn("2H:</b> SIDEWAYS / MIXED", message)
+        self.assertIn("2H:</b> RANGE", message)
         self.assertNotIn("RSI", message)
         self.assertNotIn("EMA", message)
+        self.assertIn("1H:</b>", message)
+        self.assertIn("15M:</b>", message)
+        self.assertIn("5M:</b>", message)
+        self.assertIn("BTC SHORT-TERM MOMENTUM:</b> SUPPORTIVE", message)
         self.assertNotIn("ATR", message)
+
+    def test_momentum_requires_hourly_and_fast_timeframe_alignment(self):
+        aligned = {
+            "1H": {"trend": "BULLISH"},
+            "15M": {"trend": "BULLISH"},
+            "5M": {"trend": "BULLISH"},
+        }
+        self.assertEqual(_momentum_label(aligned), "SUPPORTIVE")
+        aligned["1H"]["trend"] = "BEARISH"
+        self.assertEqual(_momentum_label(aligned), "SHORT-TERM BULLISH (1H MIXED)")
 
     def test_unavailable_context_is_explained_and_non_blocking(self):
         message = format_btc_context({

@@ -7,15 +7,19 @@ any V1-V6 setup. All analysis uses completed UTC-aligned candles.
 from __future__ import annotations
 
 import math
+import time
 from typing import Any
 
 import pandas as pd
+import requests
 
 from data.candles_2h import get_candles_2h
 
 
 BTC_PAIR = "B-BTC_USDT"
 BTC_HISTORY_DAYS = 120
+BTC_INTRADAY_HISTORY_DAYS = {"1H": 30, "15M": 7, "5M": 3}
+CANDLE_URL = "https://public.coindcx.com/market_data/candlesticks"
 PIVOT_LEFT = 3
 PIVOT_RIGHT = 3
 
@@ -28,6 +32,46 @@ def _empty_context(reason: str) -> dict[str, Any]:
         "overall": "UNAVAILABLE",
         "as_of": None,
     }
+
+
+
+def _fetch_btc_intraday(label: str) -> pd.DataFrame:
+    """Fetch completed BTC candles for 1H/15M/5M context only."""
+    resolution = {"1H": "60", "15M": "15", "5M": "5"}[label]
+    days = BTC_INTRADAY_HISTORY_DAYS[label]
+    now_seconds = int(time.time())
+    params = {
+        "pair": BTC_PAIR,
+        "from": now_seconds - days * 24 * 60 * 60,
+        "to": now_seconds,
+        "resolution": resolution,
+        "pcode": "f",
+    }
+    response = requests.get(CANDLE_URL, params=params, timeout=20)
+    if response.status_code != 200:
+        raise RuntimeError(f"CoinDCX {label} candle API Error {response.status_code}: {response.text[:300]}")
+    payload = response.json()
+    if payload.get("s") != "ok":
+        raise RuntimeError(f"CoinDCX {label} unexpected response: {str(payload)[:300]}")
+    data = payload.get("data", [])
+    columns = ["Time", "Open", "High", "Low", "Close", "Volume"]
+    if not data:
+        return pd.DataFrame(columns=columns)
+    df = pd.DataFrame(data).rename(columns={
+        "time": "Time", "open": "Open", "high": "High",
+        "low": "Low", "close": "Close", "volume": "Volume",
+    })
+    if any(col not in df.columns for col in columns):
+        raise RuntimeError(f"CoinDCX {label} response missing candle fields")
+    df = df[columns].copy()
+    df["Time"] = pd.to_datetime(df["Time"], unit="ms", utc=True, errors="coerce")
+    for col in columns[1:]:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = df.dropna(subset=columns).sort_values("Time").drop_duplicates("Time", keep="last").reset_index(drop=True)
+    interval = {"1H": 60, "15M": 15, "5M": 5}[label]
+    now = pd.Timestamp.now(tz="UTC")
+    df = df[df["Time"] + pd.Timedelta(minutes=interval) <= now]
+    return df.reset_index(drop=True)
 
 
 def _normalise_2h(df: pd.DataFrame) -> pd.DataFrame:
@@ -213,16 +257,27 @@ def _overall(tf: dict[str, dict[str, Any]]) -> str:
     return "TIMEFRAME CONFLICT"
 
 
+def _momentum_label(timeframes: dict[str, dict[str, Any]]) -> str:
+    fast = [timeframes.get("15M", {}).get("trend"), timeframes.get("5M", {}).get("trend")]
+    hour = timeframes.get("1H", {}).get("trend")
+    if fast == ["BULLISH", "BULLISH"] and hour == "BULLISH":
+        return "SUPPORTIVE"
+    if fast == ["BEARISH", "BEARISH"] and hour == "BEARISH":
+        return "HEADWIND"
+    if fast == ["BULLISH", "BULLISH"]:
+        return "SHORT-TERM BULLISH (1H MIXED)"
+    if fast == ["BEARISH", "BEARISH"]:
+        return "SHORT-TERM BEARISH (1H MIXED)"
+    return "MIXED / CONFLICTING"
+
+
 def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
-    """Fetch BTC 2H once, derive 4H/1D, and return a read-only context."""
+    """Fetch BTC multi-timeframe context; informational only for V1-V6."""
     try:
         raw = get_candles_2h(pair=BTC_PAIR, days=days)
         two_h = _normalise_2h(raw)
         if len(two_h) < 40:
-            return _empty_context(
-                f"Only {len(two_h)} completed BTC 2H candles available; need at least 40."
-            )
-
+            return _empty_context(f"Only {len(two_h)} completed BTC 2H candles available; need at least 40.")
         four_h = _aggregate_complete(two_h, 4)
         one_d = _aggregate_complete(two_h, 24)
         timeframes = {
@@ -230,13 +285,15 @@ def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
             "4H": _analyse_timeframe(four_h, "4H"),
             "2H": _analyse_timeframe(two_h, "2H"),
         }
-        overall = _overall(timeframes)
+        for label in ("1H", "15M", "5M"):
+            timeframes[label] = _analyse_timeframe(_fetch_btc_intraday(label), label)
         return {
             "available": True,
             "reason": None,
             "pair": BTC_PAIR,
-            "overall": overall,
+            "overall": _overall(timeframes),
             "timeframes": timeframes,
+            "short_term_momentum": _momentum_label(timeframes),
             "as_of": two_h["Time"].iloc[-1].isoformat(),
         }
     except Exception as exc:
@@ -244,44 +301,33 @@ def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
 
 
 def format_btc_context(context: dict[str, Any] | None) -> str:
-    """Readable, compact BTC context block for Telegram alerts."""
+    """Readable multi-timeframe BTC context for Telegram."""
     import html
 
     if not context or not context.get("available"):
-        reason = (
-            context.get("reason", "BTC context unavailable")
-            if context else "BTC context unavailable"
-        )
+        reason = context.get("reason", "BTC context unavailable") if context else "BTC context unavailable"
         return (
-            "\\n\\n<b>₿ BTC MARKET CONTEXT</b>\\n"
+            "\\n\\n━━━━━━━━━━━━━━━━━━\\n"
+            "₿ <b>BTC MARKET CONTEXT</b>\\n"
             "⚪ <b>Status:</b> DATA UNAVAILABLE\\n"
             f"<i>{html.escape(str(reason))}</i>\\n"
-            "<i>Informational only — V1-V6 setup is unchanged.</i>"
+            "<i>Informational only — V1-V6 setup is unchanged.</i>\\n"
+            "━━━━━━━━━━━━━━━━━━"
         )
-
     tf = context.get("timeframes", {})
-    overall = html.escape(str(context.get("overall", "N/A")))
-
-    icons = {
-        "BULLISH": "🟢",
-        "BEARISH": "🔴",
-        "SIDEWAYS / MIXED": "🟡",
-    }
-
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "SIDEWAYS / MIXED": "🟡"}
     lines = [
         "\\n\\n━━━━━━━━━━━━━━━━━━",
         "₿ <b>BTC MARKET CONTEXT</b>",
-        f"<b>Overall:</b> {overall}",
     ]
-
-    for label in ("1D", "4H", "2H"):
+    for label in ("1D", "4H", "2H", "1H", "15M", "5M"):
         trend = str(tf.get(label, {}).get("trend", "N/A"))
-        icon = icons.get(trend, "⚪")
-        display = "RANGE / MIXED" if trend == "SIDEWAYS / MIXED" else trend
-        lines.append(f"{icon} <b>{label}:</b> {html.escape(display)}")
-
+        display = "RANGE" if trend == "SIDEWAYS / MIXED" else trend
+        lines.append(f"{icons.get(trend, '⚪')} <b>{label}:</b> {html.escape(display)}")
     lines.extend([
-        "<i>ℹ️ BTC context only — V1-V6 signals are not filtered or changed.</i>",
+        "",
+        f"<b>BTC SHORT-TERM MOMENTUM:</b> {html.escape(str(context.get('short_term_momentum', 'N/A')))}",
+        "<i>Info only — BTC does not filter or change V1-V6 signals.</i>",
         "━━━━━━━━━━━━━━━━━━",
     ])
     return "\\n".join(lines)

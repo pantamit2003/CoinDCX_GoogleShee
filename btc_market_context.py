@@ -244,26 +244,44 @@ def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
 
 
 def format_btc_context(context: dict[str, Any] | None) -> str:
-    """Compact Telegram summary; detailed indicators remain available in context."""
+    """Readable, compact BTC context block for Telegram alerts."""
     import html
 
     if not context or not context.get("available"):
+        reason = (
+            context.get("reason", "BTC context unavailable")
+            if context else "BTC context unavailable"
+        )
         return (
-            "\n\n<b>BTC MARKET</b>\n"
-            "<b>Status:</b> DATA UNAVAILABLE\\n"
-            "<i>BTC context is informational only; V1-V6 setup is unchanged.</i>"
+            "\\n\\n<b>₿ BTC MARKET CONTEXT</b>\\n"
+            "⚪ <b>Status:</b> DATA UNAVAILABLE\\n"
+            f"<i>{html.escape(str(reason))}</i>\\n"
+            "<i>Informational only — V1-V6 setup is unchanged.</i>"
         )
 
     tf = context.get("timeframes", {})
-    lines = [
-        "\n\n<b>BTC MARKET CONTEXT</b>",
-        f"<b>Overall:</b> {html.escape(str(context.get('overall', 'N/A')))}",
-    ]
-    for label in ("1D", "4H", "2H"):
-        trend = tf.get(label, {}).get("trend", "N/A")
-        lines.append(f"<b>{label}:</b> {html.escape(str(trend))}")
+    overall = html.escape(str(context.get("overall", "N/A")))
 
-    lines.append(
-        "<i>Info only — BTC does not filter or change V1-V6 signals.</i>"
-    )
-    return "\n".join(lines)
+    icons = {
+        "BULLISH": "🟢",
+        "BEARISH": "🔴",
+        "SIDEWAYS / MIXED": "🟡",
+    }
+
+    lines = [
+        "\\n\\n━━━━━━━━━━━━━━━━━━",
+        "₿ <b>BTC MARKET CONTEXT</b>",
+        f"<b>Overall:</b> {overall}",
+    ]
+
+    for label in ("1D", "4H", "2H"):
+        trend = str(tf.get(label, {}).get("trend", "N/A"))
+        icon = icons.get(trend, "⚪")
+        display = "RANGE / MIXED" if trend == "SIDEWAYS / MIXED" else trend
+        lines.append(f"{icon} <b>{label}:</b> {html.escape(display)}")
+
+    lines.extend([
+        "<i>ℹ️ BTC context only — V1-V6 signals are not filtered or changed.</i>",
+        "━━━━━━━━━━━━━━━━━━",
+    ])
+    return "\\n".join(lines)

@@ -189,6 +189,19 @@ def _analyse_timeframe(df: pd.DataFrame, label: str) -> dict[str, Any]:
     rsi = _rsi(close)
     structure = _structure(df)
 
+    # Keep the exact confirmed pivots used by the structure classifier
+    # available for 1H diagnostics. These values are informational only.
+    swing_highs = _confirmed_pivots(
+        df["High"], PIVOT_LEFT, PIVOT_RIGHT, True
+    )
+    swing_lows = _confirmed_pivots(
+        df["Low"], PIVOT_LEFT, PIVOT_RIGHT, False
+    )
+    previous_swing_high = swing_highs[-2][1] if len(swing_highs) >= 2 else None
+    latest_swing_high = swing_highs[-1][1] if swing_highs else None
+    previous_swing_low = swing_lows[-2][1] if len(swing_lows) >= 2 else None
+    latest_swing_low = swing_lows[-1][1] if swing_lows else None
+
     if structure.startswith("BULLISH"):
         trend = "BULLISH"
     elif structure.startswith("BEARISH"):
@@ -221,6 +234,12 @@ def _analyse_timeframe(df: pd.DataFrame, label: str) -> dict[str, Any]:
         "candle_time": df["Time"].iloc[-1].isoformat(),
         "bars": int(len(df)),
         "ema200_available": ema200 is not None,
+        "previous_swing_high": previous_swing_high,
+        "latest_swing_high": latest_swing_high,
+        "previous_swing_low": previous_swing_low,
+        "latest_swing_low": latest_swing_low,
+        "ema20": round(float(ema20), 8) if pd.notna(ema20) else None,
+        "ema50": round(float(ema50), 8) if ema50 is not None and pd.notna(ema50) else None,
     }
 
 
@@ -287,6 +306,23 @@ def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
         }
         for label in ("1H", "15M", "5M"):
             timeframes[label] = _analyse_timeframe(_fetch_btc_intraday(label), label)
+
+        # 1H diagnostic log: explains why the displayed structure is
+        # BULLISH, BEARISH, or RANGE. Never used to alter V1-V6 signals.
+        one_h = timeframes["1H"]
+        print("\\n========== BTC 1H STRUCTURE DEBUG ==========")
+        print(f"Previous Swing High: {one_h.get('previous_swing_high')}")
+        print(f"Latest Swing High:   {one_h.get('latest_swing_high')}")
+        print(f"Previous Swing Low:  {one_h.get('previous_swing_low')}")
+        print(f"Latest Swing Low:    {one_h.get('latest_swing_low')}")
+        print(f"EMA 20:              {one_h.get('ema20')}")
+        print(f"EMA 50:              {one_h.get('ema50')}")
+        print(f"RSI 14:              {one_h.get('rsi14')}")
+        print(f"Structure:           {one_h.get('structure')}")
+        print(f"EMA Bias:            {one_h.get('ema_bias')}")
+        print(f"Final Trend:         {one_h.get('trend')}")
+        print("===========================================\\n")
+
         return {
             "available": True,
             "reason": None,

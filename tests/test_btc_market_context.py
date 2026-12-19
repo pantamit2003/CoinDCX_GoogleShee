@@ -49,6 +49,34 @@ class BTCMarketContextTests(unittest.TestCase):
             "SHORT-TERM RECOVERY IN BEARISH TREND",
         )
 
+    def test_overall_explains_bearish_backdrop_with_4h_recovery(self):
+        tf = {
+            "1D": {"trend": "BEARISH"},
+            "4H": {"trend": "BULLISH"},
+            "2H": {"trend": "SIDEWAYS / MIXED"},
+        }
+        self.assertEqual(
+            _overall(tf),
+            "BEARISH BACKDROP | 4H RECOVERY | 2H RANGE",
+        )
+
+    def test_telegram_context_is_compact(self):
+        message = format_btc_context({
+            "available": True,
+            "overall": "BEARISH BACKDROP | 4H RECOVERY | 2H RANGE",
+            "timeframes": {
+                "1D": {"trend": "BEARISH", "rsi14": 33.2, "ema_bias": "BEARISH"},
+                "4H": {"trend": "BULLISH", "rsi14": 60.3, "ema_bias": "MIXED"},
+                "2H": {"trend": "SIDEWAYS / MIXED", "rsi14": 64.6, "ema_bias": "BULLISH"},
+            },
+        })
+        self.assertIn("1D:</b> BEARISH", message)
+        self.assertIn("4H:</b> BULLISH", message)
+        self.assertIn("2H:</b> SIDEWAYS / MIXED", message)
+        self.assertNotIn("RSI", message)
+        self.assertNotIn("EMA", message)
+        self.assertNotIn("ATR", message)
+
     def test_unavailable_context_is_explained_and_non_blocking(self):
         message = format_btc_context({
             "available": False,

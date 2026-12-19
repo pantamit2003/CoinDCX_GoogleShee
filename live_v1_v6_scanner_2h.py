@@ -48,6 +48,7 @@ from data.order_flow import get_order_flow_snapshot
 from exchange.coindcx import get_active_pairs
 import sr_shape_outcome_tracker_2h as sr_shape_tracker
 import config
+from btc_market_context import get_btc_market_context, format_btc_context
 
 
 # ============================================================
@@ -297,7 +298,7 @@ def _fmt(value, suffix=""):
     )
 
 
-def _build_setup_message(setup, strategies):
+def _build_setup_message(setup, strategies, btc_context=None):
     resistance = any(
         s in ("V1", "V2", "V3")
         for s in strategies
@@ -311,7 +312,7 @@ def _build_setup_message(setup, strategies):
 
     strategy_text = " + ".join(strategies)
 
-    return (
+    message = (
         f"🔔 <b>LIVE V1-V6 SETUP — {side}</b>\n"
         f"<b>Matched:</b> {strategy_text}\n\n"
 
@@ -360,6 +361,8 @@ def _build_setup_message(setup, strategies):
         f"Next-candle confirmation is NOT required for this alert. "
         f"This is a setup alert, not a trade instruction.</i>"
     )
+
+    return message + format_btc_context(btc_context)
 
 
 # ============================================================
@@ -650,6 +653,10 @@ def run_one_cycle():
         f"{[(x['pair'], x['matched_strategies']) for x in detected]}"
     )
 
+    # BTC context is fetched once per scan cycle and is informational only.
+    # It does not alter V1-V6 qualification, classification, or alert routing.
+    btc_context = get_btc_market_context()
+
     state = _load_state()
 
     for setup in detected:
@@ -690,6 +697,7 @@ def run_one_cycle():
         message = _build_setup_message(
             setup,
             strategies,
+            btc_context=btc_context,
         )
 
         if DRY_RUN:

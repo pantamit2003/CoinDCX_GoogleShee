@@ -257,6 +257,9 @@ def _overall(tf: dict[str, dict[str, Any]]) -> str:
     if daily == four == two == "BEARISH":
         return "STRONG BEARISH ALIGNMENT"
 
+    if daily == "BEARISH" and four == "BEARISH" and two == "BULLISH":
+        return "SHORT-TERM RECOVERY IN BEARISH TREND"
+
     if daily == "BEARISH" and four == "BULLISH":
         if two == "SIDEWAYS / MIXED":
             return "BEARISH BACKDROP | 4H RECOVERY | 2H RANGE"
@@ -347,7 +350,7 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
             "₿ <b>BTC MARKET CONTEXT</b>\n"
             "⚪ <b>Status:</b> DATA UNAVAILABLE\n"
             f"<i>{html.escape(str(reason))}</i>\n"
-            "<i>Informational only — V1-V6 setup is unchanged.</i>\n"
+            "<i>Informational only — V1-V6 setup logic is unchanged.</i>\n"
             "━━━━━━━━━━━━━━━━━━"
         )
     tf = context.get("timeframes", {})

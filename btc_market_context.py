@@ -187,15 +187,27 @@ def _overall(tf: dict[str, dict[str, Any]]) -> str:
 
     valid = {"BULLISH", "BEARISH", "SIDEWAYS / MIXED"}
     if any(x not in valid for x in (daily, four, two)):
-        return "INSUFFICIENT_DATA"
+        return "INSUFFICIENT DATA"
+
     if daily == four == two == "BULLISH":
         return "STRONG BULLISH ALIGNMENT"
     if daily == four == two == "BEARISH":
         return "STRONG BEARISH ALIGNMENT"
-    if daily == "BEARISH" and four == "BEARISH" and two == "BULLISH":
-        return "SHORT-TERM RECOVERY IN BEARISH TREND"
-    if daily == "BULLISH" and four == "BULLISH" and two == "BEARISH":
-        return "SHORT-TERM PULLBACK IN BULLISH TREND"
+
+    if daily == "BEARISH" and four == "BULLISH":
+        if two == "SIDEWAYS / MIXED":
+            return "BEARISH BACKDROP | 4H RECOVERY | 2H RANGE"
+        if two == "BULLISH":
+            return "BEARISH BACKDROP | 4H/2H RECOVERY"
+        return "BEARISH BACKDROP | 4H RECOVERY FADING"
+
+    if daily == "BULLISH" and four == "BEARISH":
+        if two == "SIDEWAYS / MIXED":
+            return "BULLISH BACKDROP | 4H PULLBACK | 2H RANGE"
+        if two == "BEARISH":
+            return "BULLISH BACKDROP | 4H/2H PULLBACK"
+        return "BULLISH BACKDROP | 4H PULLBACK FADING"
+
     if "SIDEWAYS / MIXED" in (daily, four, two):
         return "MIXED / RANGE CONDITIONS"
     return "TIMEFRAME CONFLICT"
@@ -232,33 +244,26 @@ def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
 
 
 def format_btc_context(context: dict[str, Any] | None) -> str:
-    """Telegram HTML section. Escaping is handled by caller's HTML formatter."""
+    """Compact Telegram summary; detailed indicators remain available in context."""
     import html
 
     if not context or not context.get("available"):
-        reason = (context or {}).get("reason") or "No BTC context available"
         return (
-            "\n\n<b>BTC MARKET CONTEXT (INFO ONLY)</b>\n"
-            "<b>Overall:</b> UNAVAILABLE\n"
-            f"<b>Reason:</b> {html.escape(str(reason)[:180])}\n"
-            "<i>V1-V6 setup logic is unchanged; BTC context was not applied.</i>"
+            "\\n\\n<b>BTC MARKET</b>\\n"
+            "<b>Status:</b> DATA UNAVAILABLE\\n"
+            "<i>BTC context is informational only; V1-V6 setup is unchanged.</i>"
         )
 
+    tf = context.get("timeframes", {})
     lines = [
-        "\n\n<b>BTC MARKET CONTEXT (INFO ONLY)</b>",
+        "\\n\\n<b>BTC MARKET CONTEXT</b>",
         f"<b>Overall:</b> {html.escape(str(context.get('overall', 'N/A')))}",
     ]
-    for tf in ("1D", "4H", "2H"):
-        item = context.get("timeframes", {}).get(tf, {})
-        lines.append(
-            f"<b>{tf}:</b> {html.escape(str(item.get('trend', 'N/A')))} | "
-            f"Structure: {html.escape(str(item.get('structure', 'N/A')))} | "
-            f"EMA: {html.escape(str(item.get('ema_bias', 'N/A')))} | "
-            f"RSI: {html.escape(str(item.get('rsi14', 'N/A')))} | "
-            f"RVOL20: {html.escape(str(item.get('rvol20', 'N/A')))} | "
-            f"ATR14%: {html.escape(str(item.get('atr14_pct', 'N/A')))}"
-        )
+    for label in ("1D", "4H", "2H"):
+        trend = tf.get(label, {}).get("trend", "N/A")
+        lines.append(f"<b>{label}:</b> {html.escape(str(trend))}")
+
     lines.append(
-        "<i>Informational only — BTC context does NOT filter or change V1-V6 signals.</i>"
+        "<i>Info only — BTC does not filter or change V1-V6 signals.</i>"
     )
-    return "\n".join(lines)
+    return "\\n".join(lines)

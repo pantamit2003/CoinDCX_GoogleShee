@@ -346,11 +346,11 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
     if not context or not context.get("available"):
         reason = context.get("reason", "BTC context unavailable") if context else "BTC context unavailable"
         return (
-            "\\n\\n━━━━━━━━━━━━━━━━━━\\n"
-            "₿ <b>BTC MARKET CONTEXT</b>\\n"
-            "⚪ <b>Status:</b> DATA UNAVAILABLE\\n"
-            f"<i>{html.escape(str(reason))}</i>\\n"
-            "<i>Informational only — V1-V6 setup logic is unchanged.</i>\\n"
+            "\n\n━━━━━━━━━━━━━━━━━━\n"
+            "₿ <b>BTC MARKET CONTEXT</b>\n"
+            "⚪ <b>Status:</b> DATA UNAVAILABLE\n"
+            f"<i>{html.escape(str(reason))}</i>\n"
+            "<i>Informational only — V1-V6 setup logic is unchanged.</i>\n"
             "━━━━━━━━━━━━━━━━━━"
         )
 
@@ -380,7 +380,7 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
             return "N/A"
 
     lines = [
-        "\\n\\n━━━━━━━━━━━━━━━━━━",
+        "\n\n━━━━━━━━━━━━━━━━━━",
         "₿ <b>BTC MARKET CONTEXT</b>",
     ]
 
@@ -410,4 +410,4 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
         "⚠️ <i>BTC context is informational only. It does not filter or change V1-V6 signals.</i>",
         "━━━━━━━━━━━━━━━━━━",
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)

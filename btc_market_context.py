@@ -249,14 +249,14 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
 
     if not context or not context.get("available"):
         return (
-            "\\n\\n<b>BTC MARKET</b>\\n"
+            "\n\n<b>BTC MARKET</b>\n"
             "<b>Status:</b> DATA UNAVAILABLE\\n"
             "<i>BTC context is informational only; V1-V6 setup is unchanged.</i>"
         )
 
     tf = context.get("timeframes", {})
     lines = [
-        "\\n\\n<b>BTC MARKET CONTEXT</b>",
+        "\n\n<b>BTC MARKET CONTEXT</b>",
         f"<b>Overall:</b> {html.escape(str(context.get('overall', 'N/A')))}",
     ]
     for label in ("1D", "4H", "2H"):
@@ -266,4 +266,4 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
     lines.append(
         "<i>Info only — BTC does not filter or change V1-V6 signals.</i>"
     )
-    return "\\n".join(lines)
+    return "\n".join(lines)

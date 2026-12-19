@@ -63,7 +63,7 @@ class BTCMarketContextTests(unittest.TestCase):
         )
 
     def test_ema_crossover_detects_golden_cross(self):
-        close = pd.Series([100.0] * 60 + [130.0, 130.0])
+        close = pd.Series([100.0] * 60 + [130.0])
         self.assertEqual(_ema_crossover_status(close), "GOLDEN CROSS")
 
     def test_ema_crossover_requires_enough_completed_bars(self):

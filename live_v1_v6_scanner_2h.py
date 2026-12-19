@@ -304,62 +304,40 @@ def _build_setup_message(setup, strategies, btc_context=None):
         for s in strategies
     )
 
-    side = (
-        "RESISTANCE"
-        if resistance
-        else "SUPPORT"
-    )
-
+    side = "RESISTANCE" if resistance else "SUPPORT"
     strategy_text = " + ".join(strategies)
 
     message = (
-        f"🔔 <b>LIVE V1-V6 SETUP — {side}</b>\n"
+        f"🔔 <b>V1-V6 | {side} SETUP</b>\n"
+        f"<b>{_fmt(setup.get('pair'))}</b>  •  2H\n"
+        f"<b>Time:</b> {_fmt(setup.get('candle_time_ist'))}\n"
         f"<b>Matched:</b> {strategy_text}\n\n"
 
-        f"<b>Pair:</b> {_fmt(setup.get('pair'))}\n"
-        f"<b>Candle Time (IST):</b> "
-        f"{_fmt(setup.get('candle_time_ist'))}\n\n"
+        f"🎯 <b>BREAKOUT LEVELS</b>\n"
+        f"🟢 <b>LONG above:</b> {_fmt(setup.get('confusion_high'))}\n"
+        f"   <b>Stop-loss:</b> {_fmt(setup.get('confusion_low'))}\n"
+        f"🔴 <b>SHORT below:</b> {_fmt(setup.get('confusion_low'))}\n"
+        f"   <b>Stop-loss:</b> {_fmt(setup.get('confusion_high'))}\n\n"
 
-        f"<b>Confusion High / Low:</b> "
-        f"{_fmt(setup.get('confusion_high'))} / "
-        f"{_fmt(setup.get('confusion_low'))}\n"
+        f"📍 <b>SETUP DETAILS</b>\n"
+        f"<b>Price location:</b> {_fmt(setup.get('price_position'))}\n"
+        f"<b>S/R level:</b> {_fmt(setup.get('sr_level_price'))}"
+        f"  •  <b>Touches:</b> {_fmt(setup.get('sr_touch_count'))}\n"
+        f"<b>Candle:</b> {_fmt(setup.get('candle_shape'))}"
+        f" ({_fmt(setup.get('shape_strength'))}, "
+        f"body {_fmt(setup.get('body_pct'), '%')})\n"
+        f"<b>Volume:</b> RVOL 20 {_fmt(setup.get('rvol_20'), 'x')}"
+        f"  •  RVOL 96 {_fmt(setup.get('rvol_96'), 'x')}\n\n"
 
-        f"<b>Conditional:</b> "
-        f"High break = LONG "
-        f"(SL {_fmt(setup.get('confusion_low'))}) | "
-        f"Low break = SHORT "
-        f"(SL {_fmt(setup.get('confusion_high'))})\n\n"
+        f"📊 <b>MARKET REGIME</b>\n"
+        f"<b>Recent:</b> {_fmt(setup.get('market_regime'))}"
+        f"  •  Score: {_fmt(setup.get('regime_score'))}\n"
+        f"<b>Background:</b> {_fmt(setup.get('background_regime'))}"
+        f"  •  Score: {_fmt(setup.get('background_regime_score'))}\n\n"
 
-        f"<b>RVOL_20:</b> "
-        f"{_fmt(setup.get('rvol_20'), 'x')} | "
-        f"<b>RVOL_96:</b> "
-        f"{_fmt(setup.get('rvol_96'), 'x')}\n"
-
-        f"<b>Price Position:</b> "
-        f"{_fmt(setup.get('price_position'))}\n"
-
-        f"<b>S/R Level:</b> "
-        f"{_fmt(setup.get('sr_level_price'))}\n"
-
-        f"<b>Touch Count:</b> "
-        f"{_fmt(setup.get('sr_touch_count'))}\n"
-
-        f"<b>Candle Shape:</b> "
-        f"{_fmt(setup.get('candle_shape'))} "
-        f"({_fmt(setup.get('shape_strength'))}, "
-        f"body={_fmt(setup.get('body_pct'), '%')})\n"
-
-        f"<b>Regime (Recent):</b> "
-        f"{_fmt(setup.get('market_regime'))} "
-        f"(score={_fmt(setup.get('regime_score'))})\n"
-
-        f"<b>Regime (Background):</b> "
-        f"{_fmt(setup.get('background_regime'))} "
-        f"(score={_fmt(setup.get('background_regime_score'))})\n\n"
-
-        f"⚠️ <i>Direction pending. "
-        f"Next-candle confirmation is NOT required for this alert. "
-        f"This is a setup alert, not a trade instruction.</i>"
+        f"⚠️ <i>Direction is pending until a level breaks. "
+        f"Next-candle confirmation is not required by this setup logic. "
+        f"Setup alert only — not a trade instruction.</i>"
     )
 
     return message + format_btc_context(btc_context)

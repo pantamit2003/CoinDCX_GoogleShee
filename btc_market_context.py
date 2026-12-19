@@ -307,17 +307,17 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
     if not context or not context.get("available"):
         reason = context.get("reason", "BTC context unavailable") if context else "BTC context unavailable"
         return (
-            "\\n\\n━━━━━━━━━━━━━━━━━━\\n"
-            "₿ <b>BTC MARKET CONTEXT</b>\\n"
-            "⚪ <b>Status:</b> DATA UNAVAILABLE\\n"
-            f"<i>{html.escape(str(reason))}</i>\\n"
-            "<i>Informational only — V1-V6 setup is unchanged.</i>\\n"
+            "\n\n━━━━━━━━━━━━━━━━━━\n"
+            "₿ <b>BTC MARKET CONTEXT</b>\n"
+            "⚪ <b>Status:</b> DATA UNAVAILABLE\n"
+            f"<i>{html.escape(str(reason))}</i>\n"
+            "<i>Informational only — V1-V6 setup is unchanged.</i>\n"
             "━━━━━━━━━━━━━━━━━━"
         )
     tf = context.get("timeframes", {})
     icons = {"BULLISH": "🟢", "BEARISH": "🔴", "SIDEWAYS / MIXED": "🟡"}
     lines = [
-        "\\n\\n━━━━━━━━━━━━━━━━━━",
+        "\n\n━━━━━━━━━━━━━━━━━━",
         "₿ <b>BTC MARKET CONTEXT</b>",
     ]
     for label in ("1D", "4H", "2H", "1H", "15M", "5M"):
@@ -330,4 +330,4 @@ def format_btc_context(context: dict[str, Any] | None) -> str:
         "<i>Info only — BTC does not filter or change V1-V6 signals.</i>",
         "━━━━━━━━━━━━━━━━━━",
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)

@@ -310,7 +310,7 @@ def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
         # 1H diagnostic log: explains why the displayed structure is
         # BULLISH, BEARISH, or RANGE. Never used to alter V1-V6 signals.
         one_h = timeframes["1H"]
-        print("\\n========== BTC 1H STRUCTURE DEBUG ==========")
+        print("\n========== BTC 1H STRUCTURE DEBUG ==========")
         print(f"Previous Swing High: {one_h.get('previous_swing_high')}")
         print(f"Latest Swing High:   {one_h.get('latest_swing_high')}")
         print(f"Previous Swing Low:  {one_h.get('previous_swing_low')}")
@@ -321,7 +321,7 @@ def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
         print(f"Structure:           {one_h.get('structure')}")
         print(f"EMA Bias:            {one_h.get('ema_bias')}")
         print(f"Final Trend:         {one_h.get('trend')}")
-        print("===========================================\\n")
+        print("===========================================\n")
 
         return {
             "available": True,

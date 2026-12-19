@@ -1,0 +1,262 @@
+"""Read-only BTC market context for the 2H V1-V6 setup scanner.
+
+This module is informational only: it does not qualify, reject, or alter
+any V1-V6 setup. All analysis uses completed UTC-aligned candles.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import pandas as pd
+
+from data.candles_2h import get_candles_2h
+
+
+BTC_PAIR = "B-BTC_USDT"
+BTC_HISTORY_DAYS = 120
+PIVOT_LEFT = 3
+PIVOT_RIGHT = 3
+
+
+def _empty_context(reason: str) -> dict[str, Any]:
+    return {
+        "available": False,
+        "reason": reason,
+        "timeframes": {},
+        "overall": "UNAVAILABLE",
+        "as_of": None,
+    }
+
+
+def _normalise_2h(df: pd.DataFrame) -> pd.DataFrame:
+    required = ["Time", "Open", "High", "Low", "Close", "Volume"]
+    if df is None or df.empty or any(c not in df.columns for c in required):
+        return pd.DataFrame(columns=required)
+
+    out = df[required].copy()
+    out["Time"] = pd.to_datetime(out["Time"], utc=True, errors="coerce")
+    for col in required[1:]:
+        out[col] = pd.to_numeric(out[col], errors="coerce")
+    out = out.dropna(subset=required).sort_values("Time")
+    out = out.drop_duplicates("Time", keep="last").reset_index(drop=True)
+
+    # Defensive guard: never analyse a still-forming 2H candle.
+    now = pd.Timestamp.now(tz="UTC")
+    out = out[out["Time"] + pd.Timedelta(hours=2) <= now].copy()
+    return out.reset_index(drop=True)
+
+
+def _aggregate_complete(df: pd.DataFrame, hours: int) -> pd.DataFrame:
+    """Aggregate complete, UTC-aligned 2H candles into 4H or 1D bars."""
+    if df.empty or hours % 2:
+        return pd.DataFrame(columns=["Time", "Open", "High", "Low", "Close", "Volume"])
+
+    bars_per_group = hours // 2
+    work = df.copy()
+    work["_group"] = work["Time"].dt.floor(f"{hours}h")
+    rows = []
+
+    for group_time, group in work.groupby("_group", sort=True):
+        group = group.sort_values("Time")
+        expected = [
+            group_time + pd.Timedelta(hours=2 * i)
+            for i in range(bars_per_group)
+        ]
+        if list(group["Time"]) != expected:
+            continue
+        rows.append({
+            "Time": group_time,
+            "Open": float(group.iloc[0]["Open"]),
+            "High": float(group["High"].max()),
+            "Low": float(group["Low"].min()),
+            "Close": float(group.iloc[-1]["Close"]),
+            "Volume": float(group["Volume"].sum()),
+        })
+
+    return pd.DataFrame(rows, columns=["Time", "Open", "High", "Low", "Close", "Volume"])
+
+
+def _rsi(close: pd.Series, period: int = 14) -> float | None:
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
+    loss = -delta.clip(upper=0).ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
+    if gain.empty or pd.isna(gain.iloc[-1]) or pd.isna(loss.iloc[-1]):
+        return None
+    if loss.iloc[-1] == 0:
+        return 100.0 if gain.iloc[-1] > 0 else 50.0
+    rs = gain.iloc[-1] / loss.iloc[-1]
+    return round(float(100 - (100 / (1 + rs))), 1)
+
+
+def _atr_pct(df: pd.DataFrame, period: int = 14) -> float | None:
+    prev_close = df["Close"].shift(1)
+    tr = pd.concat([
+        df["High"] - df["Low"],
+        (df["High"] - prev_close).abs(),
+        (df["Low"] - prev_close).abs(),
+    ], axis=1).max(axis=1)
+    atr = tr.ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
+    if atr.empty or pd.isna(atr.iloc[-1]) or not df["Close"].iloc[-1]:
+        return None
+    return round(float(atr.iloc[-1] / df["Close"].iloc[-1] * 100), 3)
+
+
+def _confirmed_pivots(values: pd.Series, left: int, right: int, is_high: bool) -> list[tuple[int, float]]:
+    found = []
+    arr = values.tolist()
+    for i in range(left, len(arr) - right):
+        window = arr[i - left:i + right + 1]
+        current = arr[i]
+        if is_high and current == max(window) and window.count(current) == 1:
+            found.append((i, float(current)))
+        elif not is_high and current == min(window) and window.count(current) == 1:
+            found.append((i, float(current)))
+    return found
+
+
+def _structure(df: pd.DataFrame) -> str:
+    if len(df) < PIVOT_LEFT + PIVOT_RIGHT + 8:
+        return "INSUFFICIENT_DATA"
+    highs = _confirmed_pivots(df["High"], PIVOT_LEFT, PIVOT_RIGHT, True)
+    lows = _confirmed_pivots(df["Low"], PIVOT_LEFT, PIVOT_RIGHT, False)
+    if len(highs) < 2 or len(lows) < 2:
+        return "INSUFFICIENT_SWINGS"
+
+    prev_high, last_high = highs[-2][1], highs[-1][1]
+    prev_low, last_low = lows[-2][1], lows[-1][1]
+    if last_high > prev_high and last_low > prev_low:
+        return "BULLISH (HH + HL)"
+    if last_high < prev_high and last_low < prev_low:
+        return "BEARISH (LH + LL)"
+    return "MIXED / RANGE"
+
+
+def _analyse_timeframe(df: pd.DataFrame, label: str) -> dict[str, Any]:
+    if df is None or len(df) < 25:
+        return {"trend": "INSUFFICIENT_DATA", "structure": "INSUFFICIENT_DATA"}
+
+    close = df["Close"]
+    ema20 = close.ewm(span=20, adjust=False, min_periods=20).mean().iloc[-1]
+    ema50 = close.ewm(span=50, adjust=False, min_periods=50).mean().iloc[-1] if len(df) >= 50 else None
+    ema200 = close.ewm(span=200, adjust=False, min_periods=200).mean().iloc[-1] if len(df) >= 200 else None
+    last_close = float(close.iloc[-1])
+    rsi = _rsi(close)
+    structure = _structure(df)
+
+    if structure.startswith("BULLISH"):
+        trend = "BULLISH"
+    elif structure.startswith("BEARISH"):
+        trend = "BEARISH"
+    elif structure.startswith("MIXED"):
+        trend = "SIDEWAYS / MIXED"
+    else:
+        trend = "INSUFFICIENT_DATA"
+
+    ema_bias = "N/A"
+    if ema50 is not None:
+        ema_bias = "BULLISH" if last_close > ema20 and ema20 > ema50 else (
+            "BEARISH" if last_close < ema20 and ema20 < ema50 else "MIXED"
+        )
+
+    vol_avg = df["Volume"].rolling(20, min_periods=20).mean().iloc[-1]
+    rvol = (
+        round(float(df["Volume"].iloc[-1] / vol_avg), 2)
+        if pd.notna(vol_avg) and vol_avg > 0 else None
+    )
+
+    return {
+        "trend": trend,
+        "structure": structure,
+        "ema_bias": ema_bias,
+        "rsi14": rsi,
+        "rvol20": rvol,
+        "atr14_pct": _atr_pct(df),
+        "close": round(last_close, 8),
+        "candle_time": df["Time"].iloc[-1].isoformat(),
+        "bars": int(len(df)),
+        "ema200_available": ema200 is not None,
+    }
+
+
+def _overall(tf: dict[str, dict[str, Any]]) -> str:
+    daily = tf.get("1D", {}).get("trend")
+    four = tf.get("4H", {}).get("trend")
+    two = tf.get("2H", {}).get("trend")
+
+    valid = {"BULLISH", "BEARISH", "SIDEWAYS / MIXED"}
+    if any(x not in valid for x in (daily, four, two)):
+        return "INSUFFICIENT_DATA"
+    if daily == four == two == "BULLISH":
+        return "STRONG BULLISH ALIGNMENT"
+    if daily == four == two == "BEARISH":
+        return "STRONG BEARISH ALIGNMENT"
+    if daily == "BEARISH" and four == "BEARISH" and two == "BULLISH":
+        return "SHORT-TERM RECOVERY IN BEARISH TREND"
+    if daily == "BULLISH" and four == "BULLISH" and two == "BEARISH":
+        return "SHORT-TERM PULLBACK IN BULLISH TREND"
+    if "SIDEWAYS / MIXED" in (daily, four, two):
+        return "MIXED / RANGE CONDITIONS"
+    return "TIMEFRAME CONFLICT"
+
+
+def get_btc_market_context(days: int = BTC_HISTORY_DAYS) -> dict[str, Any]:
+    """Fetch BTC 2H once, derive 4H/1D, and return a read-only context."""
+    try:
+        raw = get_candles_2h(pair=BTC_PAIR, days=days)
+        two_h = _normalise_2h(raw)
+        if len(two_h) < 40:
+            return _empty_context(
+                f"Only {len(two_h)} completed BTC 2H candles available; need at least 40."
+            )
+
+        four_h = _aggregate_complete(two_h, 4)
+        one_d = _aggregate_complete(two_h, 24)
+        timeframes = {
+            "1D": _analyse_timeframe(one_d, "1D"),
+            "4H": _analyse_timeframe(four_h, "4H"),
+            "2H": _analyse_timeframe(two_h, "2H"),
+        }
+        overall = _overall(timeframes)
+        return {
+            "available": True,
+            "reason": None,
+            "pair": BTC_PAIR,
+            "overall": overall,
+            "timeframes": timeframes,
+            "as_of": two_h["Time"].iloc[-1].isoformat(),
+        }
+    except Exception as exc:
+        return _empty_context(f"{type(exc).__name__}: {exc}")
+
+
+def format_btc_context(context: dict[str, Any] | None) -> str:
+    """Telegram HTML section. Escaping is handled by caller's HTML formatter."""
+    import html
+
+    if not context or not context.get("available"):
+        reason = (context or {}).get("reason") or "No BTC context available"
+        return (
+            "\n\n<b>BTC MARKET CONTEXT (INFO ONLY)</b>\n"
+            "<b>Overall:</b> UNAVAILABLE\n"
+            f"<b>Reason:</b> {html.escape(str(reason)[:180])}\n"
+            "<i>V1-V6 setup logic is unchanged; BTC context was not applied.</i>"
+        )
+
+    lines = [
+        "\n\n<b>BTC MARKET CONTEXT (INFO ONLY)</b>",
+        f"<b>Overall:</b> {html.escape(str(context.get('overall', 'N/A')))}",
+    ]
+    for tf in ("1D", "4H", "2H"):
+        item = context.get("timeframes", {}).get(tf, {})
+        lines.append(
+            f"<b>{tf}:</b> {html.escape(str(item.get('trend', 'N/A')))} | "
+            f"Structure: {html.escape(str(item.get('structure', 'N/A')))} | "
+            f"EMA: {html.escape(str(item.get('ema_bias', 'N/A')))} | "
+            f"RSI: {html.escape(str(item.get('rsi14', 'N/A')))}"
+        )
+    lines.append(
+        "<i>Informational only — BTC context does NOT filter or change V1-V6 signals.</i>"
+    )
+    return "\n".join(lines)
